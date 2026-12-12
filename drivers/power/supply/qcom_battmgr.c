@@ -91,6 +91,26 @@ enum qcom_battmgr_variant {
 #define USB_MOISTURE_DET_EN		8
 #define USB_MOISTURE_DET_STS		9
 
+/*
+ * ADSP charger_pd USB_ADAP_TYPE firmware values follow the legacy Linux
+ * enum power_supply_usb_type numbering (0..9, where 9 is APPLE_BRICK_ID,
+ * before PD_SPR_AVS / PD_PPS_SPR_AVS shifted APPLE_BRICK_ID to 11) plus
+ * QTI HVDCP extensions at 0x80..0x82.
+ */
+#define QTI_USB_ADAP_TYPE_UNKNOWN		0
+#define QTI_USB_ADAP_TYPE_SDP			1
+#define QTI_USB_ADAP_TYPE_DCP			2
+#define QTI_USB_ADAP_TYPE_CDP			3
+#define QTI_USB_ADAP_TYPE_ACA			4
+#define QTI_USB_ADAP_TYPE_C			5
+#define QTI_USB_ADAP_TYPE_PD			6
+#define QTI_USB_ADAP_TYPE_PD_DRP		7
+#define QTI_USB_ADAP_TYPE_PD_PPS		8
+#define QTI_USB_ADAP_TYPE_APPLE_BRICK_ID	9
+#define QTI_USB_ADAP_TYPE_HVDCP			0x80
+#define QTI_USB_ADAP_TYPE_HVDCP_3		0x81
+#define QTI_USB_ADAP_TYPE_HVDCP_3P5		0x82
+
 #define BATTMGR_WLS_PROPERTY_GET	0x34
 #define BATTMGR_WLS_PROPERTY_SET	0x35
 #define WLS_ONLINE			0
@@ -1500,6 +1520,40 @@ static void qcom_battmgr_sc8280xp_callback(struct qcom_battmgr *battmgr,
 	complete(&battmgr->ack);
 }
 
+static enum power_supply_usb_type
+qcom_battmgr_parse_usb_type(struct qcom_battmgr *battmgr, u32 adap_type)
+{
+	switch (adap_type) {
+	case QTI_USB_ADAP_TYPE_UNKNOWN:
+		return POWER_SUPPLY_USB_TYPE_UNKNOWN;
+	case QTI_USB_ADAP_TYPE_SDP:
+		return POWER_SUPPLY_USB_TYPE_SDP;
+	case QTI_USB_ADAP_TYPE_DCP:
+	case QTI_USB_ADAP_TYPE_HVDCP:
+	case QTI_USB_ADAP_TYPE_HVDCP_3:
+	case QTI_USB_ADAP_TYPE_HVDCP_3P5:
+		return POWER_SUPPLY_USB_TYPE_DCP;
+	case QTI_USB_ADAP_TYPE_CDP:
+		return POWER_SUPPLY_USB_TYPE_CDP;
+	case QTI_USB_ADAP_TYPE_ACA:
+		return POWER_SUPPLY_USB_TYPE_ACA;
+	case QTI_USB_ADAP_TYPE_C:
+		return POWER_SUPPLY_USB_TYPE_C;
+	case QTI_USB_ADAP_TYPE_PD:
+		return POWER_SUPPLY_USB_TYPE_PD;
+	case QTI_USB_ADAP_TYPE_PD_DRP:
+		return POWER_SUPPLY_USB_TYPE_PD_DRP;
+	case QTI_USB_ADAP_TYPE_PD_PPS:
+		return POWER_SUPPLY_USB_TYPE_PD_PPS;
+	case QTI_USB_ADAP_TYPE_APPLE_BRICK_ID:
+		return POWER_SUPPLY_USB_TYPE_APPLE_BRICK_ID;
+	default:
+		dev_warn_once(battmgr->dev, "unknown USB adapter type %#x\n",
+			      adap_type);
+		return POWER_SUPPLY_USB_TYPE_UNKNOWN;
+	}
+}
+
 static void qcom_battmgr_sm8350_callback(struct qcom_battmgr *battmgr,
 					 const struct qcom_battmgr_message *resp,
 					 size_t len)
@@ -1650,7 +1704,9 @@ static void qcom_battmgr_sm8350_callback(struct qcom_battmgr *battmgr,
 			battmgr->usb.current_limit = le32_to_cpu(resp->intval.value);
 			break;
 		case USB_ADAP_TYPE:
-			battmgr->usb.usb_type = le32_to_cpu(resp->intval.value);
+			battmgr->usb.usb_type =
+				qcom_battmgr_parse_usb_type(battmgr,
+							    le32_to_cpu(resp->intval.value));
 			break;
 		default:
 			dev_warn(battmgr->dev, "unknown property %#x\n", property);
