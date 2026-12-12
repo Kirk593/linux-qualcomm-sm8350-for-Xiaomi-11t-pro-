@@ -268,6 +268,36 @@
 		enable-active-high;
 	};
 
+	cam_vreg_vana_main: cam-vana-main-regulator {
+		compatible = "regulator-fixed";
+		regulator-name = "cam_vana_main";
+		regulator-min-microvolt = <1860000>;
+		regulator-max-microvolt = <1860000>;
+		vin-supply = <&vreg_s1c_1p86>;
+		gpio = <&tlmm 196 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+	};
+
+	cam_vreg_vana1_main: cam-vana1-main-regulator {
+		compatible = "regulator-fixed";
+		regulator-name = "cam_vana1_main";
+		regulator-min-microvolt = <2800000>;
+		regulator-max-microvolt = <2800000>;
+		vin-supply = <&vreg_bob>;
+		gpio = <&tlmm 105 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+	};
+
+	cam_vreg_vdig_main: cam-vdig-main-regulator {
+		compatible = "regulator-fixed";
+		regulator-name = "cam_vdig_main";
+		regulator-min-microvolt = <1100000>;
+		regulator-max-microvolt = <1100000>;
+		vin-supply = <&vreg_bob>;
+		gpio = <&tlmm 34 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+	};
+
 	fingerprint {
 		compatible = "goodix,gf3626";
 		interrupt-parent = <&tlmm>;
@@ -1626,6 +1656,34 @@
 };
 
 &cci0_i2c0 {
+	/* Rear main 48MP (cam-sensor@0, CSIPHY1, MCLK0, 3-trio C-PHY) */
+	camera@1a {
+		compatible = "sony,imx789";
+		reg = <0x1a>;
+		clocks = <&camcc CAM_CC_MCLK0_CLK>;
+		assigned-clocks = <&camcc CAM_CC_MCLK0_CLK>;
+		assigned-clock-rates = <19200000>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&cam_mclk0_default>;
+		reset-gpios = <&tlmm 16 GPIO_ACTIVE_LOW>;
+		vio-supply = <&pm8008i_l5>;
+		vana-supply = <&cam_vreg_vana_main>;
+		vana1-supply = <&cam_vreg_vana1_main>;
+		vdig-supply = <&cam_vreg_vdig_main>;
+		lens-focus = <&rear_main_lens>;
+		orientation = <1>;
+		rotation = <90>;
+
+		port {
+			imx789_ep: endpoint {
+				bus-type = <1>;
+				data-lanes = <0 1 2>;
+				link-frequencies = /bits/ 64 <480000000 1092000000>;
+				remote-endpoint = <&csiphy1_ep>;
+			};
+		};
+	};
+
 	/* Rear main IMX789 VCM actuator (actuator@0, AK7377 ID 0x13) */
 	rear_main_lens: camera-lens@c {
 		compatible = "asahi-kasei,ak7377";
@@ -1744,6 +1802,14 @@
 	status = "okay";
 
 	ports {
+		port@1 {
+			csiphy1_ep: endpoint {
+				bus-type = <1>;
+				data-lanes = <0 1 2>;
+				remote-endpoint = <&imx789_ep>;
+			};
+		};
+
 		port@2 {
 			csiphy2_ep: endpoint {
 				bus-type = <1>;
