@@ -298,6 +298,16 @@
 		enable-active-high;
 	};
 
+	cam_vreg_vana_tele: cam-vana-tele-regulator {
+		compatible = "regulator-fixed";
+		regulator-name = "cam_vana_tele";
+		regulator-min-microvolt = <2800000>;
+		regulator-max-microvolt = <2800000>;
+		vin-supply = <&vreg_bob>;
+		gpio = <&tlmm 93 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+	};
+
 	fingerprint {
 		compatible = "goodix,gf3626";
 		interrupt-parent = <&tlmm>;
@@ -1608,7 +1618,7 @@
 		regulators {
 			pm8008i_l1: ldo1 {
 				regulator-name = "pm8008i_l1";
-				regulator-min-microvolt = <1000000>;
+				regulator-min-microvolt = <1200000>;
 				regulator-max-microvolt = <1200000>;
 			};
 
@@ -1760,6 +1770,33 @@
 };
 
 &cci1_i2c0 {
+	/* Rear telephoto 8MP (cam-sensor@3, CSIPHY0, MCLK2, 2-lane D-PHY) */
+	camera@36 {
+		compatible = "ovti,ov08a10";
+		reg = <0x36>;
+		clocks = <&camcc CAM_CC_MCLK2_CLK>;
+		assigned-clocks = <&camcc CAM_CC_MCLK2_CLK>;
+		assigned-clock-rates = <19200000>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&cam_mclk2_default>;
+		reset-gpios = <&tlmm 17 GPIO_ACTIVE_LOW>;
+		dovdd-supply = <&pm8008i_l5>;
+		avdd-supply = <&cam_vreg_vana_tele>;
+		dvdd-supply = <&pm8008i_l1>;
+		lens-focus = <&rear_tele_lens>;
+		orientation = <1>;
+		rotation = <270>;
+
+		port {
+			ov08a10_ep: endpoint {
+				bus-type = <4>;
+				data-lanes = <1 2>;
+				link-frequencies = /bits/ 64 <800000000>;
+				remote-endpoint = <&csiphy0_ep>;
+			};
+		};
+	};
+
 	/* Rear telephoto OV08A10 VCM actuator (actuator@2, AK7377 ID 0x13) */
 	rear_tele_lens: camera-lens@f {
 		compatible = "asahi-kasei,ak7377";
@@ -1802,6 +1839,15 @@
 	status = "okay";
 
 	ports {
+		port@0 {
+			csiphy0_ep: endpoint {
+				bus-type = <4>;
+				clock-lanes = <7>;
+				data-lanes = <0 1>;
+				remote-endpoint = <&ov08a10_ep>;
+			};
+		};
+
 		port@1 {
 			csiphy1_ep: endpoint {
 				bus-type = <1>;

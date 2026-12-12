@@ -3991,6 +3991,13 @@
 				bias-disable;
 			};
 
+			cam_mclk2_default: cam-mclk2-default-state {
+				pins = "gpio102";
+				function = "cam_mclk";
+				drive-strength = <2>;
+				bias-disable;
+			};
+
 			cam_mclk3_default: cam-mclk3-default-state {
 				pins = "gpio103";
 				function = "cam_mclk";

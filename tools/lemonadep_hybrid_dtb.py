@@ -551,6 +551,14 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t\t\tphandle = <0x7e4>;
 \t\t\t};
 
+\t\t\tcam-mclk2-default-ml-state {
+\t\t\t\tpins = "gpio102";
+\t\t\t\tfunction = "cam_mclk";
+\t\t\t\tdrive-strength = <2>;
+\t\t\t\tbias-disable;
+\t\t\t\tphandle = <0x7eb>;
+\t\t\t};
+
 \t\t\tfp-int-default-ml-state {
 \t\t\t\tpins = "gpio38";
 \t\t\t\tfunction = "gpio";
@@ -826,6 +834,17 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\tgpio = <0x93 34 0>;
 \t\tenable-active-high;
 \t\tphandle = <0x7e7>;
+\t};
+
+\tcam-vana-tele-regulator {
+\t\tcompatible = "regulator-fixed";
+\t\tregulator-name = "cam_vana_tele";
+\t\tregulator-min-microvolt = <2800000>;
+\t\tregulator-max-microvolt = <2800000>;
+\t\tvin-supply = <0x71c>;
+\t\tgpio = <0x93 93 0>;
+\t\tenable-active-high;
+\t\tphandle = <0x7ec>;
 \t};
 
 \tfingerprint {
@@ -1958,7 +1977,7 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t\t\t\tregulators {
 \t\t\t\t\t\tldo1 {
 \t\t\t\t\t\t\tregulator-name = "pm8008i_l1";
-\t\t\t\t\t\t\tregulator-min-microvolt = <1000000>;
+\t\t\t\t\t\t\tregulator-min-microvolt = <1200000>;
 \t\t\t\t\t\t\tregulator-max-microvolt = <1200000>;
 \t\t\t\t\t\t\tphandle = <0x7c9>;
 \t\t\t\t\t\t};
@@ -2154,11 +2173,39 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t\t\t#address-cells = <1>;
 \t\t\t\t#size-cells = <0>;
 
+\t\t\t\tcamera@36 {
+\t\t\t\t\tcompatible = "ovti,ov08a10";
+\t\t\t\t\treg = <0x36>;
+\t\t\t\t\tclocks = <0x34 82>;
+\t\t\t\t\tassigned-clocks = <0x34 82>;
+\t\t\t\t\tassigned-clock-rates = <19200000>;
+\t\t\t\t\tpinctrl-names = "default";
+\t\t\t\t\tpinctrl-0 = <0x7eb>;
+\t\t\t\t\treset-gpios = <0x93 17 1>;
+\t\t\t\t\tdovdd-supply = <0x7cd>;
+\t\t\t\t\tavdd-supply = <0x7ec>;
+\t\t\t\t\tdvdd-supply = <0x7c9>;
+\t\t\t\t\tlens-focus = <0x7ed>;
+\t\t\t\t\torientation = <1>;
+\t\t\t\t\trotation = <270>;
+
+\t\t\t\t\tport {
+\t\t\t\t\t\tendpoint {
+\t\t\t\t\t\t\tbus-type = <4>;
+\t\t\t\t\t\t\tdata-lanes = <1 2>;
+\t\t\t\t\t\t\tlink-frequencies = /bits/ 64 <800000000>;
+\t\t\t\t\t\t\tremote-endpoint = <0x7ef>;
+\t\t\t\t\t\t\tphandle = <0x7ee>;
+\t\t\t\t\t\t};
+\t\t\t\t\t};
+\t\t\t\t};
+
 \t\t\t\tcamera-lens@f {
 \t\t\t\t\tcompatible = "asahi-kasei,ak7377";
 \t\t\t\t\treg = <0x0f>;
 \t\t\t\t\tvdd-supply = <0x7cc>;
 \t\t\t\t\tvio-supply = <0x7cd>;
+\t\t\t\t\tphandle = <0x7ed>;
 \t\t\t\t};
 \t\t\t};
 
@@ -2252,6 +2299,18 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t\tports {
 \t\t\t\t#address-cells = <1>;
 \t\t\t\t#size-cells = <0>;
+
+\t\t\t\tport@0 {
+\t\t\t\t\treg = <0>;
+
+\t\t\t\t\tendpoint {
+\t\t\t\t\t\tbus-type = <4>;
+\t\t\t\t\t\tclock-lanes = <7>;
+\t\t\t\t\t\tdata-lanes = <0 1>;
+\t\t\t\t\t\tremote-endpoint = <0x7ee>;
+\t\t\t\t\t\tphandle = <0x7ef>;
+\t\t\t\t\t};
+\t\t\t\t};
 
 \t\t\t\tport@1 {
 \t\t\t\t\treg = <1>;
