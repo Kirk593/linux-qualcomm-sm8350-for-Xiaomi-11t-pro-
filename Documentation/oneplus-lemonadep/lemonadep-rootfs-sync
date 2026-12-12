@@ -56,6 +56,7 @@ install_if_present() {
 if [ -n "${SRC}" ] && [ -d "${SRC}" ]; then
 	for sbin_helper in \
 		lemonadep-wifi-init \
+		lemonadep-bt-init \
 		lemonadep-udhcpc-hook \
 		lemonadep-reboot-fastboot \
 		lemonadep-adsp-usb-recover.sh \
@@ -359,6 +360,25 @@ EOF
 	chmod 0644 "${ROOT}/etc/systemd/system/lemonadep-wifi-init.service"
 	ln -sf ../lemonadep-wifi-init.service \
 		"${ROOT}/etc/systemd/system/multi-user.target.wants/lemonadep-wifi-init.service"
+
+	cat > "${ROOT}/etc/systemd/system/lemonadep-bt-init.service" <<'EOF'
+[Unit]
+Description=OnePlus 9 Pro (LE2123) WCN6855 Bluetooth initialization
+After=lemonadep-early-setup.service systemd-modules-load.service bluetooth.service
+Wants=bluetooth.service
+ConditionPathExists=/usr/local/sbin/lemonadep-bt-init
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/lemonadep-bt-init
+
+[Install]
+WantedBy=multi-user.target
+EOF
+	chmod 0644 "${ROOT}/etc/systemd/system/lemonadep-bt-init.service"
+	ln -sf ../lemonadep-bt-init.service \
+		"${ROOT}/etc/systemd/system/multi-user.target.wants/lemonadep-bt-init.service"
 
 	cat > "${ROOT}/etc/systemd/system/deck.service.d/10-lemonadep-deps.conf" <<'EOF'
 [Unit]

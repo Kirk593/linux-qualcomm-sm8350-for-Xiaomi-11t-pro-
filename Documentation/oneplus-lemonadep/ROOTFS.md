@@ -29,8 +29,9 @@ The rootfs runs Debian arm64 (`forky`) with:
 - **Firmware (outside git):**
   - GPU: `/lib/firmware/qcom/a660_sqe.fw`, `/lib/firmware/qcom/a660_gmu.bin`, `/lib/firmware/qcom/sm8350/a660_zap.{mdt,b00,b01,b02}`
   - WLAN: `/lib/firmware/ath11k/WCN6855/hw1.1/m3.bin`, plus runtime read-only symlinks staged by `lemonadep-early-setup` from `modem_b` (`amss.bin`) and `persist` (`bdwlan.elf` -> `board.bin`, `regdb.bin`).
+  - Bluetooth: `/lib/firmware/qca/hpbtfw10.tlv` and `/lib/firmware/qca/hpnv10.bin` (WCN6855 hw1.1; `lemonadep-bt-init.service` supplies a deterministic locally-administered `02:01:...` public BD_ADDR via `btmgmt` because `hpnv10.bin` and DT leave it unset).
 
-Apply all `lemonadep` helpers, `/etc/deck/keel.ini` (`[output:DSI-1] scale = 2`), persistent `journald`, `sshd`, `seatd.service`, `lemonadep-early-setup.service`, `lemonadep-wifi-init.service`, and `deck.service` via:
+Apply all `lemonadep` helpers, `/etc/deck/keel.ini` (`[output:DSI-1] scale = 2`), persistent `journald`, `sshd`, `seatd.service`, `lemonadep-early-setup.service`, `lemonadep-wifi-init.service`, `lemonadep-bt-init.service`, and `deck.service` via:
 
 ```sh
 sudo Documentation/oneplus-lemonadep/lemonadep-rootfs-sync \
