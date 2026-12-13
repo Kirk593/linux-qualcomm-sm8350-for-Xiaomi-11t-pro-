@@ -176,7 +176,26 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
         lambda b: set_prop(b, "compatible", '\t\t\tcompatible = "qcom,sm8350-pdc", "qcom,pdc";'),
     )
 
-    # 5. TLMM (phandle 0x90): use APPS non-secure tile 0x0f100000 (not 0x0f000000 XPU!).
+    # 5. TLMM (phandle 0x90): use APPS non-secure tile 0x0f100000 (not 0x0f000000 XPU!),
+    #    reserve TZ GPIOs, and add mainline display TE / reset pinctrl states.
+    tlmm_ml_children = """
+\t\t\tmdp-vsync-ml-state {
+\t\t\t\tpins = "gpio82";
+\t\t\t\tfunction = "mdp_vsync";
+\t\t\t\tdrive-strength = <2>;
+\t\t\t\tbias-pull-down;
+\t\t\t\tphandle = <0x74e>;
+\t\t\t};
+
+\t\t\tpanel-reset-ml-state {
+\t\t\t\tpins = "gpio24";
+\t\t\t\tfunction = "gpio";
+\t\t\t\tdrive-strength = <8>;
+\t\t\t\tbias-disable;
+\t\t\t\tphandle = <0x74f>;
+\t\t\t};
+"""
+
     def _tlmm(blk: str) -> str:
         blk = set_prop(blk, "compatible", '\t\t\tcompatible = "qcom,sm8350-tlmm";')
         blk = set_prop(
@@ -186,7 +205,7 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
             "\t\t\tgpio-ranges = <0x90 0x00 0x00 204>;\n"
             "\t\t\tgpio-reserved-ranges = <52 8>;",
         )
-        return blk
+        return blk[:blk.rfind("}")] + tlmm_ml_children + blk[blk.rfind("}"):]
 
     dts = replace_node_body(dts, "/soc/pinctrl@f000000", _tlmm)
 
@@ -199,6 +218,27 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
         return blk
 
     dts = replace_node_body(dts, "/soc/apps-smmu@15000000", _smmu)
+
+    for tbu_node in (
+        "anoc_1_tbu@15185000",
+        "anoc_2_tbu@15189000",
+        "mnoc_hf_0_tbu@1518d000",
+        "mnoc_hf_1_tbu@15191000",
+        "compute_dsp_1_tbu@15195000",
+        "compute_dsp_0_tbu@15199000",
+        "adsp_tbu@1519d000",
+        "anoc_1_pcie_tbu@151a1000",
+        "mnoc_sf_0_tbu@151a5000",
+        "mnoc_sf_1_tbu@151a9000",
+    ):
+        try:
+            dts = replace_node_body(
+                dts,
+                f"/soc/apps-smmu@15000000/{tbu_node}",
+                lambda b: set_prop(b, "status", '\t\t\t\tstatus = "disabled";'),
+            )
+        except KeyError:
+            pass
 
     # Avoid arm-smmu hijacking active bootloader display splash SIDs.
     for iommu_stub in (
@@ -227,7 +267,33 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t};"""
     dts = replace_node(dts, "/soc/qcom,gcc@100000", gcc_new)
 
-    # 7b. Interconnects used by UFS (aggre1_noc, mc_virt, gem_noc, config_noc) and crypto (aggre2_noc).
+    # 7a. dispcc@af00000 (phandle 0x30): mainline qcom,sm8350-dispcc.
+    dispcc_new = """\t\tqcom,dispcc@af00000 {
+\t\t\tcompatible = "qcom,sm8350-dispcc";
+\t\t\treg = <0xaf00000 0x10000>;
+\t\t\tclocks = <0x701 0x00 0x742 0x00 0x742 0x01>;
+\t\t\tclock-names = "bi_tcxo", "dsi0_phy_pll_out_byteclk", "dsi0_phy_pll_out_dsiclk";
+\t\t\tpower-domains = <0x702 6>;
+\t\t\t#clock-cells = <0x01>;
+\t\t\t#reset-cells = <0x01>;
+\t\t\t#power-domain-cells = <0x01>;
+\t\t\tphandle = <0x30>;
+\t\t};"""
+    dts = replace_node(dts, "/soc/qcom,dispcc@af00000", dispcc_new)
+
+    # 7a2. refgen-regulator@88e7000 (phandle 0xde): mainline qcom,sm8350-refgen-regulator.
+    def _refgen(blk: str) -> str:
+        blk = set_prop(
+            blk,
+            "compatible",
+            '\t\t\tcompatible = "qcom,sm8350-refgen-regulator", "qcom,sm8250-refgen-regulator";',
+        )
+        blk = set_prop(blk, "reg", "\t\t\treg = <0x88e7000 0x84>;")
+        return blk
+
+    dts = replace_node_body(dts, "/soc/refgen-regulator@88e7000", _refgen)
+
+    # 7b. Interconnects used by UFS, crypto, and MDSS/DPU.
     #     Stock bcm_voter inside /soc/rsc@18200000 has phandle 0x87.
     for icc_path, icc_compat in [
         ("/soc/interconnect@1500000", "qcom,sm8350-config-noc"),
@@ -235,6 +301,8 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
         ("/soc/interconnect@1680000", "qcom,sm8350-system-noc"),
         ("/soc/interconnect@16e0000", "qcom,sm8350-aggre1-noc"),
         ("/soc/interconnect@1700000", "qcom,sm8350-aggre2-noc"),
+        ("/soc/interconnect@1740000", "qcom,sm8350-mmss-noc"),
+        ("/soc/interconnect@90e0000", "qcom,sm8350-dc-noc"),
         ("/soc/interconnect@9100000", "qcom,sm8350-gem-noc"),
     ]:
         def _icc(blk: str, c: str = icc_compat) -> str:
@@ -248,7 +316,7 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 
         dts = replace_node_body(dts, icc_path, _icc)
 
-    # 8. Root vph-pwr-regulator + RPMh clk/power/regulators inside /soc/rsc@18200000.
+    # 8. Root vph-pwr + panel fixed regulators + RPMh clk/power/regulators inside /soc/rsc@18200000.
     top_vph = """\tvph-pwr-regulator {
 \t\tcompatible = "regulator-fixed";
 \t\tregulator-name = "vph_pwr";
@@ -257,6 +325,29 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\tregulator-always-on;
 \t\tregulator-boot-on;
 \t\tphandle = <0x700>;
+\t};
+
+\tdisplay-panel-avdd-regulator {
+\t\tcompatible = "regulator-fixed";
+\t\tregulator-name = "display_panel_avdd";
+\t\tregulator-min-microvolt = <5500000>;
+\t\tregulator-max-microvolt = <5500000>;
+\t\tstartup-delay-us = <233>;
+\t\tgpio = <0x90 12 0>;
+\t\tenable-active-high;
+\t\tregulator-boot-on;
+\t\tphandle = <0x74c>;
+\t};
+
+\tdisplay-panel-vddd-regulator {
+\t\tcompatible = "regulator-fixed";
+\t\tregulator-name = "display_panel_vddd";
+\t\tregulator-min-microvolt = <1200000>;
+\t\tregulator-max-microvolt = <1200000>;
+\t\tgpio = <0x90 83 0>;
+\t\tenable-active-high;
+\t\tregulator-boot-on;
+\t\tphandle = <0x74d>;
 \t};
 
 """
@@ -415,6 +506,22 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t\t\t\tregulator-initial-mode = <3>;
 \t\t\t\t\tphandle = <0x71d>;
 \t\t\t\t};
+
+\t\t\t\tldo12 {
+\t\t\t\t\tregulator-name = "vreg_l12c_1p8";
+\t\t\t\t\tregulator-min-microvolt = <1800000>;
+\t\t\t\t\tregulator-max-microvolt = <2000000>;
+\t\t\t\t\tregulator-initial-mode = <3>;
+\t\t\t\t\tphandle = <0x74a>;
+\t\t\t\t};
+
+\t\t\t\tldo13 {
+\t\t\t\t\tregulator-name = "vreg_l13c_3p0";
+\t\t\t\t\tregulator-min-microvolt = <3000000>;
+\t\t\t\t\tregulator-max-microvolt = <3000000>;
+\t\t\t\t\tregulator-initial-mode = <3>;
+\t\t\t\t\tphandle = <0x74b>;
+\t\t\t\t};
 \t\t\t};
 """
 
@@ -438,6 +545,8 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
         "/soc/ssphy@88e8000",
         "/soc/ufshc@1d84000",
         "/soc/ufsphy_mem@1d87000",
+        "/soc/qcom,kgsl-3d0@3d00000",
+        "/soc/kgsl-smmu@3da0000",
         "/soc/qcom,kgsl-iommu@3da0000",
         "/soc/qcom,gmu@3d69000",
         "/soc/qcom,mdss_mdp@ae00000",
@@ -445,6 +554,7 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
         "/soc/qcom,mdss_dsi_ctrl1@ae96000",
         "/soc/qcom,mdss_dsi_phy0@ae94900",
         "/soc/qcom,mdss_dsi_phy1@ae96900",
+        "/soc/qcom,sde_rscc@af20000",
         "/soc/qcom,csiphy0",
         "/soc/qcom,csiphy1",
         "/soc/qcom,csiphy2",
@@ -468,9 +578,9 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
         except KeyError:
             pass
 
-    # Disable stock ssusb@a600000, rsc@af20000, and glink nodes without deleting children
+    # Disable stock ssusb@a600000 and glink nodes without deleting children
     # referenced by dtbo_b[31] (e.g. battery_charger, spmi_glink_debug).
-    for path in ("/soc/ssusb@a600000", "/soc/rsc@af20000", "/soc/qcom,pmic_glink_log", "/soc/qcom,pmic_glink"):
+    for path in ("/soc/ssusb@a600000", "/soc/qcom,pmic_glink_log", "/soc/qcom,pmic_glink"):
         try:
             dts = replace_node_body(
                 dts,
@@ -806,15 +916,199 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 
 """
 
+    mdss_ml_nodes = """\t\tdisplay-subsystem-ml@ae00000 {
+\t\t\tcompatible = "qcom,sm8350-mdss";
+\t\t\treg = <0xae00000 0x1000>;
+\t\t\treg-names = "mdss";
+\t\t\tinterconnects = <0xc4 7 0 0x8a 1 0>,
+\t\t\t\t\t<0xc4 8 0 0x8a 1 0>,
+\t\t\t\t\t<0x8e 2 2 0x8f 16 2>;
+\t\t\tinterconnect-names = "mdp0-mem", "mdp1-mem", "cpu-cfg";
+\t\t\tpower-domains = <0x30 0>;
+\t\t\tresets = <0x30 0>;
+\t\t\tclocks = <0x30 0 0x2e 27 0x2e 28 0x30 32>;
+\t\t\tclock-names = "iface", "bus", "nrt_bus", "core";
+\t\t\tinterrupts = <0 83 4>;
+\t\t\tinterrupt-controller;
+\t\t\t#interrupt-cells = <1>;
+\t\t\tiommus = <0x28 0x820 0x402>;
+\t\t\t#address-cells = <1>;
+\t\t\t#size-cells = <1>;
+\t\t\tranges;
+\t\t\tstatus = "okay";
+\t\t\tphandle = <0x740>;
+
+\t\t\tdisplay-controller@ae01000 {
+\t\t\t\tcompatible = "qcom,sm8350-dpu";
+\t\t\t\treg = <0xae01000 0x8f000 0xaeb0000 0x3000>;
+\t\t\t\treg-names = "mdp", "vbif";
+\t\t\t\tclocks = <0x2e 27 0x2e 28 0x30 0 0x30 34 0x30 32 0x30 44>;
+\t\t\t\tclock-names = "bus", "nrt_bus", "iface", "lut", "core", "vsync";
+\t\t\t\tassigned-clocks = <0x30 44>;
+\t\t\t\tassigned-clock-rates = <19200000>;
+\t\t\t\toperating-points-v2 = <0x746>;
+\t\t\t\tpower-domains = <0x702 6>;
+\t\t\t\tinterrupt-parent = <0x740>;
+\t\t\t\tinterrupts = <0>;
+\t\t\t\tstatus = "okay";
+
+\t\t\t\tports {
+\t\t\t\t\t#address-cells = <1>;
+\t\t\t\t\t#size-cells = <0>;
+
+\t\t\t\t\tport@0 {
+\t\t\t\t\t\treg = <0>;
+
+\t\t\t\t\t\tendpoint {
+\t\t\t\t\t\t\tremote-endpoint = <0x744>;
+\t\t\t\t\t\t\tphandle = <0x743>;
+\t\t\t\t\t\t};
+\t\t\t\t\t};
+\t\t\t\t};
+
+\t\t\t\topp-table {
+\t\t\t\t\tcompatible = "operating-points-v2";
+\t\t\t\t\tphandle = <0x746>;
+
+\t\t\t\t\topp-200000000 {
+\t\t\t\t\t\topp-hz = /bits/ 64 <200000000>;
+\t\t\t\t\t\trequired-opps = <0x704>;
+\t\t\t\t\t};
+
+\t\t\t\t\topp-300000000 {
+\t\t\t\t\t\topp-hz = /bits/ 64 <300000000>;
+\t\t\t\t\t\trequired-opps = <0x704>;
+\t\t\t\t\t};
+
+\t\t\t\t\topp-345000000 {
+\t\t\t\t\t\topp-hz = /bits/ 64 <345000000>;
+\t\t\t\t\t\trequired-opps = <0x705>;
+\t\t\t\t\t};
+
+\t\t\t\t\topp-460000000 {
+\t\t\t\t\t\topp-hz = /bits/ 64 <460000000>;
+\t\t\t\t\t\trequired-opps = <0x706>;
+\t\t\t\t\t};
+\t\t\t\t};
+\t\t\t};
+
+\t\t\tdsi@ae94000 {
+\t\t\t\tcompatible = "qcom,sm8350-dsi-ctrl", "qcom,mdss-dsi-ctrl";
+\t\t\t\treg = <0xae94000 0x400>;
+\t\t\t\treg-names = "dsi_ctrl";
+\t\t\t\tinterrupt-parent = <0x740>;
+\t\t\t\tinterrupts = <4>;
+\t\t\t\tclocks = <0x30 2 0x30 5 0x30 36 0x30 28 0x30 0 0x2e 27>;
+\t\t\t\tclock-names = "byte", "byte_intf", "pixel", "core", "iface", "bus";
+\t\t\t\tassigned-clocks = <0x30 3 0x30 37>;
+\t\t\t\tassigned-clock-parents = <0x742 0 0x742 1>;
+\t\t\t\toperating-points-v2 = <0x747>;
+\t\t\t\tpower-domains = <0x702 6>;
+\t\t\t\trefgen-supply = <0xde>;
+\t\t\t\tvdda-supply = <0x716>;
+\t\t\t\tphys = <0x742>;
+\t\t\t\t#address-cells = <1>;
+\t\t\t\t#size-cells = <0>;
+\t\t\t\tstatus = "okay";
+\t\t\t\tphandle = <0x741>;
+
+\t\t\t\tports {
+\t\t\t\t\t#address-cells = <1>;
+\t\t\t\t\t#size-cells = <0>;
+
+\t\t\t\t\tport@0 {
+\t\t\t\t\t\treg = <0>;
+
+\t\t\t\t\t\tendpoint {
+\t\t\t\t\t\t\tremote-endpoint = <0x743>;
+\t\t\t\t\t\t\tphandle = <0x744>;
+\t\t\t\t\t\t};
+\t\t\t\t\t};
+
+\t\t\t\t\tport@1 {
+\t\t\t\t\t\treg = <1>;
+
+\t\t\t\t\t\tendpoint {
+\t\t\t\t\t\t\tremote-endpoint = <0x748>;
+\t\t\t\t\t\t\tdata-lanes = <0 1 2 3>;
+\t\t\t\t\t\t\tphandle = <0x745>;
+\t\t\t\t\t\t};
+\t\t\t\t\t};
+\t\t\t\t};
+
+\t\t\t\topp-table {
+\t\t\t\t\tcompatible = "operating-points-v2";
+\t\t\t\t\tphandle = <0x747>;
+
+\t\t\t\t\topp-187500000 {
+\t\t\t\t\t\topp-hz = /bits/ 64 <187500000>;
+\t\t\t\t\t\trequired-opps = <0x704>;
+\t\t\t\t\t};
+
+\t\t\t\t\topp-300000000 {
+\t\t\t\t\t\topp-hz = /bits/ 64 <300000000>;
+\t\t\t\t\t\trequired-opps = <0x704>;
+\t\t\t\t\t};
+
+\t\t\t\t\topp-358000000 {
+\t\t\t\t\t\topp-hz = /bits/ 64 <358000000>;
+\t\t\t\t\t\trequired-opps = <0x705>;
+\t\t\t\t\t};
+\t\t\t\t};
+
+\t\t\t\tpanel@0 {
+\t\t\t\t\tcompatible = "xiaomi,venus-38-08-0a";
+\t\t\t\t\treg = <0>;
+\t\t\t\t\tvddio-supply = <0x74a>;
+\t\t\t\t\tvdd-supply = <0x74b>;
+\t\t\t\t\tvddd-supply = <0x74d>;
+\t\t\t\t\tavdd-supply = <0x74c>;
+\t\t\t\t\treset-gpios = <0x90 24 1>;
+\t\t\t\t\tpinctrl-names = "default";
+\t\t\t\t\tpinctrl-0 = <0x74e 0x74f>;
+
+\t\t\t\t\tport {
+
+\t\t\t\t\t\tendpoint {
+\t\t\t\t\t\t\tremote-endpoint = <0x745>;
+\t\t\t\t\t\t\tphandle = <0x748>;
+\t\t\t\t\t\t};
+\t\t\t\t\t};
+\t\t\t\t};
+\t\t\t};
+
+\t\t\tphy@ae94400 {
+\t\t\t\tcompatible = "qcom,sm8350-dsi-phy-5nm";
+\t\t\t\treg = <0xae94400 0x200 0xae94600 0x280 0xae94900 0x27c>;
+\t\t\t\treg-names = "dsi_phy", "dsi_phy_lane", "dsi_pll";
+\t\t\t\t#clock-cells = <1>;
+\t\t\t\t#phy-cells = <0>;
+\t\t\t\tclocks = <0x30 0 0x701 0>;
+\t\t\t\tclock-names = "iface", "ref";
+\t\t\t\tvdds-supply = <0x715>;
+\t\t\t\tstatus = "okay";
+\t\t\t\tphandle = <0x742>;
+\t\t\t};
+\t\t};
+
+"""
+
     dts = insert_before_node(dts, "/soc/ufshc@1d84000", ufs_ml_nodes)
     dts = insert_before_node(dts, "/soc/ssusb@a600000", usb_ml_nodes)
+    dts = insert_before_node(dts, "/soc/qcom,mdss_mdp@ae00000", mdss_ml_nodes)
 
     # 12. Pre-disable dtbo_b[31] camera gpio-regulator@0..3 (their vin-supply points
     #     to downstream stock rpmh-regulator-bobc1 / rpmh-regulator-smpb12 which have
-    #     no mainline driver, leaving 0..3.gpio-regulator permanently deferred).
+    #     no mainline driver, leaving 0..3.gpio-regulator permanently deferred), and
+    #     pre-disable stock dtbo_b[31] display_gpio_regulator@1 / display_panel_vddd
+    #     so our mainline panel regulators own GPIO 12 and GPIO 83 exclusively.
     gpio_reg_stubs = "".join(
         f'\n\t\tgpio-regulator@{idx} {{\n\t\t\tstatus = "disabled";\n\t\t}};\n'
         for idx in range(4)
+    ) + (
+        '\n\t\tdisplay_gpio_regulator@1 {\n\t\t\tstatus = "disabled";\n\t\t};\n'
+        '\n\t\tdisplay_panel_vddd {\n\t\t\tstatus = "disabled";\n\t\t};\n'
+        '\n\t\tqcom,dsi-display-primary {\n\t\t\tstatus = "disabled";\n\t\t};\n'
     )
     dts = replace_node_body(
         dts,

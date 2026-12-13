@@ -101,6 +101,24 @@ class VenusHybridDtbTest(unittest.TestCase):
 
         for idx in range(4):
             self.assertIn('status = "disabled";', _node_text(dts, f"/soc/gpio-regulator@{idx}"))
+        self.assertIn('status = "disabled";', _node_text(dts, "/soc/display_gpio_regulator@1"))
+        self.assertIn('status = "disabled";', _node_text(dts, "/soc/display_panel_vddd"))
+        self.assertIn('status = "disabled";', _node_text(dts, "/soc/qcom,sde_rscc@af20000"))
+        self.assertIn('status = "disabled";', _node_text(dts, "/soc/qcom,kgsl-3d0@3d00000"))
+        self.assertIn('status = "disabled";', _node_text(dts, "/soc/kgsl-smmu@3da0000"))
+
+        # Verify mainline MDSS, DSI0, PHY, panel, dispcc, refgen, and panel regulators.
+        self.assertIn('compatible = "qcom,sm8350-dispcc";', _node_text(dts, "/soc/qcom,dispcc@af00000"))
+        self.assertIn('compatible = "qcom,sm8350-refgen-regulator"', _node_text(dts, "/soc/refgen-regulator@88e7000"))
+        self.assertIn('compatible = "qcom,sm8350-mmss-noc";', _node_text(dts, "/soc/interconnect@1740000"))
+        self.assertIn('compatible = "qcom,sm8350-dc-noc";', _node_text(dts, "/soc/interconnect@90e0000"))
+        mdss_blk = _node_text(dts, "/soc/display-subsystem-ml@ae00000")
+        self.assertIn('compatible = "qcom,sm8350-mdss";', mdss_blk)
+        self.assertIn("iommus = <0x28 0x820 0x402>;", mdss_blk)
+        self.assertIn('compatible = "xiaomi,venus-38-08-0a";', mdss_blk)
+        self.assertIn('compatible = "qcom,sm8350-dsi-phy-5nm";', mdss_blk)
+        self.assertIn('gpio = <0x90 12 0>;', _node_text(dts, "/display-panel-avdd-regulator"))
+        self.assertIn('gpio = <0x90 83 0>;', _node_text(dts, "/display-panel-vddd-regulator"))
 
         with tempfile.TemporaryDirectory() as td:
             dts_p = os.path.join(td, "hybrid.dts")
@@ -130,6 +148,11 @@ class VenusHybridDtbTest(unittest.TestCase):
                     )
                 for idx in range(4):
                     self.assertIn('status = "disabled";', _node_text(merged_dts, f"/soc/gpio-regulator@{idx}"))
+                self.assertIn('status = "disabled";', _node_text(merged_dts, "/soc/display_gpio_regulator@1"))
+                self.assertIn('status = "disabled";', _node_text(merged_dts, "/soc/display_panel_vddd"))
+                self.assertIn('status = "disabled";', _node_text(merged_dts, "/soc/qcom,dsi-display-primary"))
+                self.assertIn('status = "disabled";', _node_text(merged_dts, "/soc/qcom,sde_rscc@af20000"))
+                self.assertIn('compatible = "xiaomi,venus-38-08-0a";', _node_text(merged_dts, "/soc/display-subsystem-ml@ae00000"))
 
 
 if __name__ == "__main__":

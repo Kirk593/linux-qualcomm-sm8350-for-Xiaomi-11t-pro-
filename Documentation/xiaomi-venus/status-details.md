@@ -132,3 +132,30 @@ After the automatic fastboot return completed, stock `boot_b.img` (`0cd323d2...`
   - Idle baseline: `cpu5-top` `33.7 °C` (`cpu0` `31.7 °C`, `cpu4-top` `32.7 °C`, `cpu7-top` `31.1 °C`), `pm8350` `27.2 °C`, `pm8350b` `27.7 °C`, `pmr735a` `24.3 °C`, `pmk8350_xo_therm` `27.7 °C`, `pm8350_msm_therm` `29.2 °C`.
   - Under 8-thread CPU burn, hardware EPSS LMh DCVSH (`dcvsh-irq-4` = 2, `dcvsh-irq-7` = 2 in `/proc/interrupts`) engaged cleanly, capping `policy4` from `2112.0` down to `1670.4`–`1881.6 MHz` and `policy7` from `2496.0` down to `2035.2`–`2265.6 MHz` while holding peak TSENS temperature at **`73.1 °C`** (`t=18.1 s`, `cpu6-bottom-thermal`; `cpu0` `65.8 °C`, `pm8350` `45.5 °C`, `pm8350b` `36.5 °C`, `pmr735a` `36.1 °C`, `pmk8350_xo_therm` `30.0 °C`, `pm8350_msm_therm` `49.8 °C`), cooling back to `38.3 °C` within `6 s` after stopping the load.
   - Kernel `step_wise` `90 °C` passive-trip cooling verified via `emul_temp = 92000` under pinned load across all 3 clusters (`cpu0-thermal` `cooling_device0` `0 -> 1`, `1804.8 -> 1708.8 MHz`; `cpu4-top-thermal` `cooling_device1` `0 -> 1`, `2419.2 -> 2342.4 MHz`; `cpu7-top-thermal` `cooling_device2` `0 -> 1`, `2841.6 -> 2764.8 MHz`; all restored `cur_state = 0` and max OPP on clearing `emul_temp = 0`).
+
+## Native Display Panel & Backlight (`M2011K2G`, `7.3.8-g75d66d1538fd`, `2026-12-13`, Issue `#64`)
+
+Measured on unit `M2011K2G` (`VMWARE006`, `boot_id` `138e80bb-38ff-4d5b-809a-c5aab3cc7347`) running `7.3.8-g75d66d1538fd` (commit `75d66d153`, `2026-12-13`, OTA-updated onto slot `_b` `/dev/sde38` and `/dev/sde50` with `/lib/modules/7.3.8-g75d66d1538fd` and verified by `/usr/local/sbin/venus-ufs-verify`, `0` failed systemd units, `/run/boot-ok` present):
+
+- **Artifact SHA-256 (`out/dist-venus/SHA256SUMS`):**
+  - `Image`: `49f6ee834640153e966cb2d8189646718230bf7929a8d7789aade5cfe91ae1bb`
+  - `sm8350-xiaomi-venus.dtb`: `f825cac20b40b9a9804ed7a1cb59022c6ddfd0ab89e077774813eba3d85b3b53`
+  - `boot.img` (`23199744 B`): `1b423dca206afc31a05f03020a4ed5c364650f3990e62c1d260445e3d36c158a`
+  - `vendor_boot.img` (`100663296 B`, hybrid DTB#0 `434168 B` padded to `476052 B`): `a39490ef9fed3fa6b578716de01c24fe2555d442548397183786e0bbd7eb12c2`
+  - `modules.tar.gz`: `d6473ab33cf43d61b8027707a35e28d5323265c2a2663ed8b7cb894a157243e5`
+- **Panel & DT wiring:**
+  - `xiaomi,venus-38-08-0a` (`drivers/gpu/drm/panel/panel-xiaomi-venus-38-08-0a.c`) matching stock `qcom,mdss_dsi_k2_38_08_0a_mp_dsc_cmd` (`1440×3200 @ 120 Hz`, `htotal=1536`, `vtotal=3280`, `604570 kHz` pixel clock, `71×158 mm`, 4-lane DSI command mode, DSC 1.1 `720×50` slice × `2` slices/pkt, `8 bpp`, `10 bpc` / `line_buf_depth=9` using DSC 1.1 pre-SCR 8-bpc/8-bpp RC parameters).
+  - Supplies & GPIOs: `vddio` (`pm8350c_l12` `1.8 V`), `vdd` (`pm8350c_l13` `3.0 V`), `vddd` (`TLMM GPIO 83`, `1.2 V`), `avdd` (`TLMM GPIO 12`, `5.5 V`, `233 µs` ramp), `reset-gpios` (`TLMM GPIO 24`, `GPIO_ACTIVE_LOW`), and TE `mdp_vsync` (`TLMM GPIO 82`).
+  - `tools/venus_hybrid_dtb.py` also disables stock `/soc/qcom,kgsl-3d0@3d00000` + `/soc/kgsl-smmu@3da0000` (preventing deferred `a6xx_gpu_init` `BUG_ON(!node)` until Adreno GPU bring-up) and pre-disables `dtbo_b[31]` `qcom,dsi-display-primary` so `disp_cc-sm8250` completes `sync_state()`.
+- **DRM / DPU / DSI / SMMU measurements:**
+  - `simpledrm` bound at `0.337055 s` (`e2a00000.framebuffer`) and handed off cleanly to `msm`: `msm_dpu ae01000.display-controller: bound ae94000.dsi (ops dsi_ops)` at `0.741794 s`, `Initialized msm 1.13.0` on minor `1` at `0.751753 s`, `fb0: msmdrmfb frame buffer device` at `1.035976 s`.
+  - `/dev/dri/card1` + `renderD128` active; `card1-DSI-1`: `status=connected`, `enabled=enabled`, `dpms=On`, `modes=1440x3200`; `fb0`: `1440,3200`, `32 bpp`, `stride=5760`.
+  - `/sys/kernel/debug/dri/1/crtc-0/status` & `encoder-0/status`: `crtc:91` `1440×3200` dual-LM (`mixer:0` & `mixer:1` `720×3200`, `dsc=91 91`, `sspp_8` multirect), `INTF_MODE_CMD`, `vsync: 808`, `underrun: 0`.
+  - Clocks (`/sys/kernel/debug/clk/clk_summary`): `dsi0vco_clk` `1,133,566,845 Hz`, `dsi0_phy_pll_out_dsiclk` / `disp_cc_mdss_pclk0_clk` `188,927,808 Hz`, `dsi0_phy_pll_out_byteclk` / `disp_cc_mdss_byte0_clk` `141,695,855 Hz`, `disp_cc_mdss_byte0_intf_clk` `70,847,928 Hz`, `disp_cc_mdss_mdp_clk` `460,000,000 Hz`.
+  - `/proc/interrupts`: `0` `arm-smmu` global or context faults across GICv3 `96..97` and `129..144`, `1303` `msm_mdss` and `346` `dsi_isr` interrupts; `0` DSI PLL or DPU errors in `dmesg`.
+- **Upright orientation & Wayland compositor (`keel`/`deck`/`rudder`):**
+  - `seatd` (`373`), `keel` (`522`), `deck` (`571`), `rudder` (`610`) active; `keel` scans out `XR24` `1440×3200` (`pitch 5760`, `rotation=1`) on `plane-0`.
+  - `wlr-randr`: `DSI-1` `1440x3200 px, 120.000000 Hz (preferred, current)`, `71x158 mm`, `Transform: normal`, `Scale: 3.000000`.
+- **Backlight & panel DCS readback (`/sys/class/backlight/ae94000.dsi.0`, `type=raw`, `max_brightness=2047`):**
+  - Stepping `brightness` across `64`, `128`, `276`, `512`, `1024`, `2047`, `0`, `276` updated `actual_brightness` identically and read back via `panel_state` (`MIPI_DCS_GET_POWER_MODE` / `GET_CONTROL_DISPLAY` / big-endian `GET_DISPLAY_BRIGHTNESS`): `rddpm=0x9c(1)`, `rdctrld=0x20(1)`, `rddisbv=0x0040(64)`, `0x0080(128)`, `0x0114(276)`, `0x0200(512)`, `0x0400(1024)`, `0x07ff(2047)`, `0x0000(0)`, and restored `0x0114(276)`.
+  - `bl_power=4` -> `rddisbv=0x0000(0,2)` (`saved_bl=276`); `bl_power=0` restored `rddisbv=0x0114(276,2)`.

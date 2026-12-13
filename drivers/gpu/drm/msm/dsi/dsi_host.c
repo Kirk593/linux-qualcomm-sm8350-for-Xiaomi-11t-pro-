@@ -1929,7 +1929,8 @@ static int dsi_populate_dsc_params(struct msm_dsi_host *msm_host, struct drm_dsc
 	}
 
 	dsc->initial_scale_value = drm_dsc_initial_scale_value(dsc);
-	dsc->line_buf_depth = dsc->bits_per_component + 1;
+	if (!dsc->line_buf_depth)
+		dsc->line_buf_depth = dsc->bits_per_component + 1;
 
 	return drm_dsc_compute_rc_parameters(dsc);
 }
