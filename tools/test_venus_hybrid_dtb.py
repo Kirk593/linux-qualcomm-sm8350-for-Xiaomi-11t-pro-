@@ -104,8 +104,22 @@ class VenusHybridDtbTest(unittest.TestCase):
         self.assertIn('status = "disabled";', _node_text(dts, "/soc/display_gpio_regulator@1"))
         self.assertIn('status = "disabled";', _node_text(dts, "/soc/display_panel_vddd"))
         self.assertIn('status = "disabled";', _node_text(dts, "/soc/qcom,sde_rscc@af20000"))
-        self.assertIn('status = "disabled";', _node_text(dts, "/soc/qcom,kgsl-3d0@3d00000"))
-        self.assertIn('status = "disabled";', _node_text(dts, "/soc/kgsl-smmu@3da0000"))
+        self.assertIn('status = "disabled";', _node_text(dts, "/soc/qcom,kgsl-iommu@3da0000"))
+        self.assertIn('status = "disabled";', _node_text(dts, "/soc/qcom,gmu@3d69000"))
+
+        # Verify mainline GPUCC, Adreno SMMU, GMU, and Adreno 660 GPU + zap-shader.
+        self.assertIn('compatible = "qcom,sm8350-gpucc";', _node_text(dts, "/soc/qcom,gpucc@3d90000"))
+        smmu_blk = _node_text(dts, "/soc/iommu@3da0000")
+        self.assertIn('compatible = "qcom,sm8350-smmu-500"', smmu_blk)
+        self.assertIn("phandle = <0xea>;", smmu_blk)
+        gmu_blk = _node_text(dts, "/soc/gmu@3d6a000")
+        self.assertIn('compatible = "qcom,adreno-gmu-660.1"', gmu_blk)
+        self.assertIn("iommus = <0xea 5 0x400>;", gmu_blk)
+        gpu_blk = _node_text(dts, "/soc/gpu@3d00000")
+        self.assertIn('compatible = "qcom,adreno-660.1"', gpu_blk)
+        self.assertIn("phandle = <0x71>;", gpu_blk)
+        self.assertIn("memory-region = <0x296>;", gpu_blk)
+        self.assertIn('firmware-name = "qcom/sm8350/a660_zap.mbn";', gpu_blk)
 
         # Verify mainline MDSS, DSI0, PHY, panel, dispcc, refgen, and panel regulators.
         self.assertIn('compatible = "qcom,sm8350-dispcc";', _node_text(dts, "/soc/qcom,dispcc@af00000"))
@@ -153,6 +167,7 @@ class VenusHybridDtbTest(unittest.TestCase):
                 self.assertIn('status = "disabled";', _node_text(merged_dts, "/soc/qcom,dsi-display-primary"))
                 self.assertIn('status = "disabled";', _node_text(merged_dts, "/soc/qcom,sde_rscc@af20000"))
                 self.assertIn('compatible = "xiaomi,venus-38-08-0a";', _node_text(merged_dts, "/soc/display-subsystem-ml@ae00000"))
+                self.assertIn('compatible = "qcom,adreno-660.1"', _node_text(merged_dts, "/soc/gpu@3d00000"))
 
 
 if __name__ == "__main__":
