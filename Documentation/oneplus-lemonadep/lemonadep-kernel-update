@@ -192,6 +192,16 @@ def main() -> int:
                         krels.add(parts[2])
                         if len(parts) == 4 and parts[3] in ("build", "source") and m.issym():
                             continue
+                    # never touch /lib, /usr/lib or /lib/modules themselves (tar dir entries
+                    # would chown/chmod the real /usr/lib via the /lib symlink)
+                    if len(parts) < 3:
+                        continue
+                    m.uid = m.gid = 0
+                    m.uname = m.gname = "root"
+                    if m.isdir():
+                        m.mode = 0o755
+                    elif m.isreg():
+                        m.mode = (m.mode & 0o755) | 0o644
                     tf.extract(m, "/", filter="fully_trusted")
             for krel in sorted(krels) or [""]:
                 cmd = ["depmod", "-a"] + ([krel] if krel else [])

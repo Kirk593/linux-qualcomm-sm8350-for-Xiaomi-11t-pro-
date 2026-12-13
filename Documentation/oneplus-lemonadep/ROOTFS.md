@@ -84,7 +84,7 @@ sudo /usr/local/sbin/lemonadep-kernel-update \
 
 1. Verifies SHA-256 sums against `SHA256SUMS` and validates Android Boot Image header v3 (`boot.img` and `vendor_boot.img`), refusing any `boot.img` missing `panic=` fastboot safety unless `--allow-no-panic` is passed.
 2. Backs up the active slot's prior `boot_<slot>` and `vendor_boot_<slot>` partitions to `/var/backups/lemonadep-ota/`.
-3. Extracts `/lib/modules/<krel>` (skipping `build`/`source` symlinks for Python 3.14 `tarfile` compatibility) and runs `depmod -a <krel>` when `--modules` is supplied.
+3. Extracts `/lib/modules/<krel>` (skipping `build`/`source` symlinks for Python 3.14 `tarfile` compatibility and skipping any archive entries above `lib/modules/<krel>`, forcing `root:root`, `0755` directories, and `0644` regular files with the executable bit preserved; tracked at `tools/lemonadep-kernel-update` and `Documentation/oneplus-lemonadep/lemonadep-kernel-update`) and runs `depmod -a <krel>` when `--modules` is supplied.
 4. Writes only `boot_<slot>` (and `vendor_boot_<slot>` when specified), reads back and verifies SHA-256 sums directly from UFS, updates `/boot/SHA256SUMS`, and reboots cleanly.
 
 > [!NOTE]
@@ -95,6 +95,23 @@ Verify persistent rootfs, journald boots, and `deck.service` state at any time w
 ```sh
 /usr/local/sbin/lemonadep-ufs-verify
 ```
+
+### `modules.tar.gz` Packaging & Extraction Guard (`#45`)
+
+> [!WARNING]
+> **Never build or extract `modules.tar.gz` with unguarded `lib/` directory entries or non-root ownership over `/`:**
+>
+> - **Measured failure (`#45`, `mb016` / `LE2123`, `2026-12-13`):** After the `#44` OTA flash (`7.3.8-gfbf28f48eb17`), `--modules` extracted a `modules.tar.gz` containing a `lib/` directory entry owned by `user` (`uid 1000`) with mode `700` using `tarfile` `filter="fully_trusted"`. Because Debian rootfs has `/lib -> usr/lib`, extraction followed the symlink and chowned/chmodded the real `/usr/lib` to `700 user:user` (and left `/usr/lib/modules` subtrees owned by `user` / mode `700`), breaking boot for every non-root service (`dbus-daemon` `203/EXEC`, `systemd-logind`, `bluetooth`, `timesyncd`, and `deck.service` looping).
+> - **Packaging requirements:** `modules.tar.gz` **must** be built from a root-owned tree using `tar --owner=0 --group=0 --numeric-owner`, **must** contain no `lib/` or `lib/modules/` directory entries (package only `lib/modules/<krel>/...`, e.g. `tar --owner=0 --group=0 --numeric-owner -C "${MOD_STAGING}/lib/modules" -czf modules.tar.gz --transform='s,^\.,lib/modules,' "./${KREL}"` or strip top-level `lib/` and `lib/modules/` entries), and **must never** be extracted as non-root-owned paths over `/`.
+> - **Updater defense-in-depth (`tools/lemonadep-kernel-update`):** `lemonadep-kernel-update` skips all tar members above `lib/modules/<krel>` (`len(parts) < 3`) and forces `root:root`, mode `0755` on directories, and mode `(mode & 0o755) | 0o644` on regular files before extraction.
+> - **Post-OTA acceptance check:** Verify both paths remain `755 root:root` (and `systemctl --failed` is empty with `deck.service` active):
+>
+> ```sh
+> stat -c "%a %U:%G" /usr/lib /usr/lib/modules
+> # Expected output:
+> # 755 root:root
+> # 755 root:root
+> ```
 
 ### Verified On-Device Build & OTA Flash (`#34`)
 
