@@ -480,9 +480,14 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
         except KeyError:
             pass
 
-    # 10. Mainline PMK8350 PON keys (pwrkey + Vol-Down) under /soc/qcom,spmi@c440000.
-    #     dtbo_b[31] provides sdam@7100/restart@48 and soc:reboot_reason (qcom,reboot-reason),
-    #     which drivers/power/reset/nvmem-reboot-mode.c already matches directly.
+    # 10. Mainline PMK8350 PON/ADC7 and PM8350/PM8350C/PM8350B/PMR735A temp-alarm
+    #     nodes under /soc/qcom,spmi@c440000.
+    #     - Pre-disable stock dtbo_b[31] vadc@3100 (contains non-existent SID 5
+    #       PMR735B channels 0x500/0x501/0x503 that stall VADC and mismatched
+    #       pinctrl-0/1) and stock qcom,temp-alarm@a00 nodes (no status in dtbo).
+    #     - Pre-disable qcom,pmr735b@5: PMR735B is unpopulated on venus (SID 5
+    #       returns SPMI transaction failed 0x3 / pmic-spmi -5).
+    #     - dtbo_b[31] provides sdam@7100/restart@48 and soc:reboot_reason.
     pmk8350_pon_ml = """
 \t\t\tqcom,pmk8350@0 {
 \t\t\t\tcompatible = "qcom,spmi-pmic";
@@ -509,6 +514,182 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t\t\t\t\tstatus = "okay";
 \t\t\t\t\t};
 \t\t\t\t};
+
+\t\t\t\tvadc@3100 {
+\t\t\t\t\tstatus = "disabled";
+\t\t\t\t};
+
+\t\t\t\tadc-ml@3100 {
+\t\t\t\t\tcompatible = "qcom,spmi-adc7";
+\t\t\t\t\treg = <0x3100>;
+\t\t\t\t\t#address-cells = <0x01>;
+\t\t\t\t\t#size-cells = <0x00>;
+\t\t\t\t\tinterrupts = <0x00 0x31 0x00 0x01>;
+\t\t\t\t\t#io-channel-cells = <0x01>;
+\t\t\t\t\tphandle = <0x757>;
+
+\t\t\t\t\tchannel@0 {
+\t\t\t\t\t\treg = <0x00>;
+\t\t\t\t\t\tlabel = "pmk8350_ref_gnd";
+\t\t\t\t\t\tqcom,pre-scaling = <1 1>;
+\t\t\t\t\t};
+
+\t\t\t\t\tchannel@1 {
+\t\t\t\t\t\treg = <0x01>;
+\t\t\t\t\t\tlabel = "pmk8350_vref_1p25";
+\t\t\t\t\t\tqcom,pre-scaling = <1 1>;
+\t\t\t\t\t};
+
+\t\t\t\t\tchannel@3 {
+\t\t\t\t\t\treg = <0x03>;
+\t\t\t\t\t\tlabel = "pmk8350_die_temp";
+\t\t\t\t\t\tqcom,pre-scaling = <1 1>;
+\t\t\t\t\t};
+
+\t\t\t\t\tchannel@44 {
+\t\t\t\t\t\treg = <0x44>;
+\t\t\t\t\t\tlabel = "pmk8350_xo_therm";
+\t\t\t\t\t\tqcom,ratiometric;
+\t\t\t\t\t\tqcom,hw-settle-time = <200>;
+\t\t\t\t\t\tqcom,pre-scaling = <1 1>;
+\t\t\t\t\t};
+
+\t\t\t\t\tchannel@103 {
+\t\t\t\t\t\treg = <0x103>;
+\t\t\t\t\t\tlabel = "pm8350_die_temp";
+\t\t\t\t\t\tqcom,pre-scaling = <1 1>;
+\t\t\t\t\t};
+
+\t\t\t\t\tchannel@144 {
+\t\t\t\t\t\treg = <0x144>;
+\t\t\t\t\t\tlabel = "pm8350_msm_therm";
+\t\t\t\t\t\tqcom,ratiometric;
+\t\t\t\t\t\tqcom,hw-settle-time = <200>;
+\t\t\t\t\t\tqcom,pre-scaling = <1 1>;
+\t\t\t\t\t};
+
+\t\t\t\t\tchannel@18e {
+\t\t\t\t\t\treg = <0x18e>;
+\t\t\t\t\t\tlabel = "pm8350_vph_pwr";
+\t\t\t\t\t\tqcom,pre-scaling = <1 3>;
+\t\t\t\t\t};
+
+\t\t\t\t\tchannel@303 {
+\t\t\t\t\t\treg = <0x303>;
+\t\t\t\t\t\tlabel = "pm8350b_die_temp";
+\t\t\t\t\t\tqcom,pre-scaling = <1 1>;
+\t\t\t\t\t};
+
+\t\t\t\t\tchannel@311 {
+\t\t\t\t\t\treg = <0x311>;
+\t\t\t\t\t\tlabel = "pm8350b_usb_in_v_div_16";
+\t\t\t\t\t\tqcom,pre-scaling = <1 16>;
+\t\t\t\t\t};
+
+\t\t\t\t\tchannel@38e {
+\t\t\t\t\t\treg = <0x38e>;
+\t\t\t\t\t\tlabel = "pm8350b_vph_pwr";
+\t\t\t\t\t\tqcom,pre-scaling = <1 3>;
+\t\t\t\t\t};
+
+\t\t\t\t\tchannel@38f {
+\t\t\t\t\t\treg = <0x38f>;
+\t\t\t\t\t\tlabel = "pm8350b_vbat_sns";
+\t\t\t\t\t\tqcom,pre-scaling = <1 3>;
+\t\t\t\t\t};
+
+\t\t\t\t\tchannel@403 {
+\t\t\t\t\t\treg = <0x403>;
+\t\t\t\t\t\tlabel = "pmr735a_die_temp";
+\t\t\t\t\t\tqcom,pre-scaling = <1 1>;
+\t\t\t\t\t};
+\t\t\t\t};
+\t\t\t};
+
+\t\t\tqcom,pm8350@1 {
+\t\t\t\tcompatible = "qcom,spmi-pmic";
+\t\t\t\treg = <0x01 0x00>;
+\t\t\t\t#address-cells = <0x01>;
+\t\t\t\t#size-cells = <0x00>;
+
+\t\t\t\tqcom,temp-alarm@a00 {
+\t\t\t\t\tstatus = "disabled";
+\t\t\t\t};
+
+\t\t\t\ttemp-alarm-ml@a00 {
+\t\t\t\t\tcompatible = "qcom,spmi-temp-alarm";
+\t\t\t\t\treg = <0xa00>;
+\t\t\t\t\tinterrupts = <0x01 0x0a 0x00 0x03>;
+\t\t\t\t\t#thermal-sensor-cells = <0x00>;
+\t\t\t\t\tio-channels = <0x757 0x103>;
+\t\t\t\t\tio-channel-names = "thermal";
+\t\t\t\t\tphandle = <0x758>;
+\t\t\t\t};
+\t\t\t};
+
+\t\t\tqcom,pm8350c@2 {
+\t\t\t\tcompatible = "qcom,pm8350c", "qcom,spmi-pmic";
+\t\t\t\treg = <0x02 0x00>;
+\t\t\t\t#address-cells = <0x01>;
+\t\t\t\t#size-cells = <0x00>;
+
+\t\t\t\tqcom,temp-alarm@a00 {
+\t\t\t\t\tstatus = "disabled";
+\t\t\t\t};
+
+\t\t\t\ttemp-alarm-ml@a00 {
+\t\t\t\t\tcompatible = "qcom,spmi-temp-alarm";
+\t\t\t\t\treg = <0xa00>;
+\t\t\t\t\tinterrupts = <0x02 0x0a 0x00 0x03>;
+\t\t\t\t\t#thermal-sensor-cells = <0x00>;
+\t\t\t\t\tphandle = <0x75a>;
+\t\t\t\t};
+\t\t\t};
+
+\t\t\tqcom,pm8350b@3 {
+\t\t\t\tcompatible = "qcom,spmi-pmic";
+\t\t\t\treg = <0x03 0x00>;
+\t\t\t\t#address-cells = <0x01>;
+\t\t\t\t#size-cells = <0x00>;
+
+\t\t\t\tqcom,temp-alarm@a00 {
+\t\t\t\t\tstatus = "disabled";
+\t\t\t\t};
+
+\t\t\t\ttemp-alarm-ml@a00 {
+\t\t\t\t\tcompatible = "qcom,spmi-temp-alarm";
+\t\t\t\t\treg = <0xa00>;
+\t\t\t\t\tinterrupts = <0x03 0x0a 0x00 0x03>;
+\t\t\t\t\t#thermal-sensor-cells = <0x00>;
+\t\t\t\t\tio-channels = <0x757 0x303>;
+\t\t\t\t\tio-channel-names = "thermal";
+\t\t\t\t\tphandle = <0x759>;
+\t\t\t\t};
+\t\t\t};
+
+\t\t\tqcom,pmr735a@4 {
+\t\t\t\tcompatible = "qcom,spmi-pmic";
+\t\t\t\treg = <0x04 0x00>;
+\t\t\t\t#address-cells = <0x01>;
+\t\t\t\t#size-cells = <0x00>;
+
+\t\t\t\tqcom,temp-alarm@a00 {
+\t\t\t\t\tstatus = "disabled";
+\t\t\t\t};
+
+\t\t\t\ttemp-alarm-ml@a00 {
+\t\t\t\t\tcompatible = "qcom,spmi-temp-alarm";
+\t\t\t\t\treg = <0xa00>;
+\t\t\t\t\tinterrupts = <0x04 0x0a 0x00 0x03>;
+\t\t\t\t\t#thermal-sensor-cells = <0x00>;
+\t\t\t\t\tio-channels = <0x757 0x403>;
+\t\t\t\t\tio-channel-names = "thermal";
+\t\t\t\t\tphandle = <0x75b>;
+\t\t\t\t};
+\t\t\t};
+
+\t\t\tqcom,pmr735b@5 {
+\t\t\t\tstatus = "disabled";
 \t\t\t};
 """
     dts = replace_node_body(
@@ -627,6 +808,136 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 
     dts = insert_before_node(dts, "/soc/ufshc@1d84000", ufs_ml_nodes)
     dts = insert_before_node(dts, "/soc/ssusb@a600000", usb_ml_nodes)
+
+    # 12. Pre-disable dtbo_b[31] camera gpio-regulator@0..3 (their vin-supply points
+    #     to downstream stock rpmh-regulator-bobc1 / rpmh-regulator-smpb12 which have
+    #     no mainline driver, leaving 0..3.gpio-regulator permanently deferred).
+    gpio_reg_stubs = "".join(
+        f'\n\t\tgpio-regulator@{idx} {{\n\t\t\tstatus = "disabled";\n\t\t}};\n'
+        for idx in range(4)
+    )
+    dts = replace_node_body(
+        dts,
+        "/soc",
+        lambda b: b[:b.rfind("}")] + gpio_reg_stubs + b[b.rfind("}"):],
+    )
+
+    # 13. Replace stock /soc/thermal-zones (which uses downstream 0xfffffffe
+    #     cooling limits causing cpufreq-cpu4/7 -22 and qcom,cpu-isolate stubs)
+    #     with mainline SM8350 thermal zones (TSENS0 0..14, TSENS1 0..13, and
+    #     PM8350/PM8350B/PM8350C/PMR735A temp-alarm) while preserving phandle 0x3bf
+    #     for dtbo_b[31] target = <&thermal_zones> resolution.
+    tz_lines = [
+        "\t\tthermal-zones {",
+        "\t\t\tphandle = <0x3bf>;",
+    ]
+    next_ph = 0x760
+
+    def _add_cpu_tz(name: str, sensor_ph: int, ch: int, cpus: list[int]) -> None:
+        nonlocal next_ph
+        t0 = next_ph
+        next_ph += 1
+        cdevs = ", ".join(f"<{hex(c)} 0xffffffff 0xffffffff>" for c in cpus)
+        tz_lines.append(f"""\t\t\t{name} {{
+\t\t\t\tpolling-delay-passive = <250>;
+\t\t\t\tthermal-sensors = <{hex(sensor_ph)} {ch}>;
+\t\t\t\ttrips {{
+\t\t\t\t\ttrip-point0 {{
+\t\t\t\t\t\ttemperature = <90000>;
+\t\t\t\t\t\thysteresis = <2000>;
+\t\t\t\t\t\ttype = "passive";
+\t\t\t\t\t\tphandle = <{hex(t0)}>;
+\t\t\t\t\t}};
+\t\t\t\t\tcpu-crit {{
+\t\t\t\t\t\ttemperature = <110000>;
+\t\t\t\t\t\thysteresis = <1000>;
+\t\t\t\t\t\ttype = "critical";
+\t\t\t\t\t}};
+\t\t\t\t}};
+\t\t\t\tcooling-maps {{
+\t\t\t\t\tmap0 {{
+\t\t\t\t\t\ttrip = <{hex(t0)}>;
+\t\t\t\t\t\tcooling-device = {cdevs};
+\t\t\t\t\t}};
+\t\t\t\t}};
+\t\t\t}};""")
+
+    def _add_simple_tz(name: str, sensor_spec: str, crit_mc: int = 115000) -> None:
+        tz_lines.append(f"""\t\t\t{name} {{
+\t\t\t\tpolling-delay-passive = <250>;
+\t\t\t\tthermal-sensors = <{sensor_spec}>;
+\t\t\t\ttrips {{
+\t\t\t\t\ttrip-crit {{
+\t\t\t\t\t\ttemperature = <{crit_mc}>;
+\t\t\t\t\t\thysteresis = <1000>;
+\t\t\t\t\t\ttype = "critical";
+\t\t\t\t\t}};
+\t\t\t\t}};
+\t\t\t}};""")
+
+    def _add_pmic_alarm_tz(name: str, sensor_ph: int) -> None:
+        tz_lines.append(f"""\t\t\t{name} {{
+\t\t\t\tpolling-delay-passive = <100>;
+\t\t\t\tthermal-sensors = <{hex(sensor_ph)}>;
+\t\t\t\ttrips {{
+\t\t\t\t\ttrip0 {{
+\t\t\t\t\t\ttemperature = <95000>;
+\t\t\t\t\t\thysteresis = <0>;
+\t\t\t\t\t\ttype = "passive";
+\t\t\t\t\t}};
+\t\t\t\t\ttrip-crit {{
+\t\t\t\t\t\ttemperature = <115000>;
+\t\t\t\t\t\thysteresis = <0>;
+\t\t\t\t\t\ttype = "critical";
+\t\t\t\t\t}};
+\t\t\t\t}};
+\t\t\t}};""")
+
+    silver = [0x0f, 0x10, 0x11, 0x12]
+    gold = [0x13, 0x14, 0x15]
+    prime = [0x16]
+
+    _add_simple_tz("aoss0-thermal", "0x47 0")
+    for i, ch in enumerate([1, 2, 3, 4]):
+        _add_cpu_tz(f"cpu{i}-thermal", 0x47, ch, silver)
+    _add_simple_tz("cluster0-thermal", "0x47 5", 110000)
+    _add_simple_tz("cluster1-thermal", "0x47 6", 110000)
+    for name, ch, grp in [
+        ("cpu4-top-thermal", 7, gold),
+        ("cpu5-top-thermal", 8, gold),
+        ("cpu6-top-thermal", 9, gold),
+        ("cpu7-top-thermal", 10, prime),
+        ("cpu4-bottom-thermal", 11, gold),
+        ("cpu5-bottom-thermal", 12, gold),
+        ("cpu6-bottom-thermal", 13, gold),
+        ("cpu7-bottom-thermal", 14, prime),
+    ]:
+        _add_cpu_tz(name, 0x47, ch, grp)
+
+    for name, ch in [
+        ("aoss1-thermal", 0),
+        ("gpu-top-thermal", 1),
+        ("gpu-bottom-thermal", 2),
+        ("nspss1-thermal", 3),
+        ("nspss2-thermal", 4),
+        ("nspss3-thermal", 5),
+        ("video-thermal", 6),
+        ("mem-thermal", 7),
+        ("modem1-top-thermal", 8),
+        ("modem2-top-thermal", 9),
+        ("modem3-top-thermal", 10),
+        ("modem4-top-thermal", 11),
+        ("camera-top-thermal", 12),
+        ("cam-bottom-thermal", 13),
+    ]:
+        _add_simple_tz(name, f"0x3f {ch}")
+
+    _add_pmic_alarm_tz("pm8350-thermal", 0x758)
+    _add_pmic_alarm_tz("pm8350b-thermal", 0x759)
+    _add_pmic_alarm_tz("pm8350c-thermal", 0x75a)
+    _add_pmic_alarm_tz("pmr735a-thermal", 0x75b)
+    tz_lines.append("\t\t};")
+    dts = replace_node(dts, "/soc/thermal-zones", "\n".join(tz_lines))
 
     return dts
 
