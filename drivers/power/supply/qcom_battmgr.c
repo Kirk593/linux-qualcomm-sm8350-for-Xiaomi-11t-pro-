@@ -491,6 +491,31 @@ static int qcom_battmgr_bat_sm8350_update(struct qcom_battmgr *battmgr,
 
 	mutex_lock(&battmgr->lock);
 	ret = qcom_battmgr_request_property(battmgr, BATTMGR_BAT_PROPERTY_GET, prop, 0);
+	/*
+	 * On SM8350 systems where an external fuel gauge is used instead of
+	 * ADSP charger_pd, firmware leaves BATT_STATUS/BATT_CAPACITY unfilled
+	 * at Discharging / 0% with 0 uA current. Report -ENODATA rather than
+	 * exposing bogus 0% Discharging alongside the real fuel gauge.
+	 */
+	if (!ret && battmgr->variant == QCOM_BATTMGR_SM8350 &&
+	    (psp == POWER_SUPPLY_PROP_STATUS || psp == POWER_SUPPLY_PROP_CAPACITY)) {
+		if (psp != POWER_SUPPLY_PROP_STATUS)
+			ret = qcom_battmgr_request_property(battmgr, BATTMGR_BAT_PROPERTY_GET,
+							    BATT_STATUS, 0);
+		if (!ret && battmgr->status.status == POWER_SUPPLY_STATUS_DISCHARGING) {
+			if (psp != POWER_SUPPLY_PROP_CAPACITY)
+				ret = qcom_battmgr_request_property(battmgr,
+								    BATTMGR_BAT_PROPERTY_GET,
+								    BATT_CAPACITY, 0);
+			if (!ret && battmgr->status.percent == 0)
+				ret = qcom_battmgr_request_property(battmgr,
+								    BATTMGR_BAT_PROPERTY_GET,
+								    BATT_CURR_NOW, 0);
+			if (!ret && battmgr->status.percent == 0 &&
+			    battmgr->status.current_now == 0)
+				ret = -ENODATA;
+		}
+	}
 	mutex_unlock(&battmgr->lock);
 
 	return ret;
