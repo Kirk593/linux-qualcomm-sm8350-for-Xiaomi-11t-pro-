@@ -26,6 +26,7 @@
 enum qcom_battmgr_variant {
 	QCOM_BATTMGR_SC8280XP,
 	QCOM_BATTMGR_SM8350,
+	QCOM_BATTMGR_SM8450,
 	QCOM_BATTMGR_SM8550,
 	QCOM_BATTMGR_X1E80100,
 };
@@ -491,31 +492,6 @@ static int qcom_battmgr_bat_sm8350_update(struct qcom_battmgr *battmgr,
 
 	mutex_lock(&battmgr->lock);
 	ret = qcom_battmgr_request_property(battmgr, BATTMGR_BAT_PROPERTY_GET, prop, 0);
-	/*
-	 * On SM8350 systems where an external fuel gauge is used instead of
-	 * ADSP charger_pd, firmware leaves BATT_STATUS/BATT_CAPACITY unfilled
-	 * at Discharging / 0% with 0 uA current. Report -ENODATA rather than
-	 * exposing bogus 0% Discharging alongside the real fuel gauge.
-	 */
-	if (!ret && battmgr->variant == QCOM_BATTMGR_SM8350 &&
-	    (psp == POWER_SUPPLY_PROP_STATUS || psp == POWER_SUPPLY_PROP_CAPACITY)) {
-		if (psp != POWER_SUPPLY_PROP_STATUS)
-			ret = qcom_battmgr_request_property(battmgr, BATTMGR_BAT_PROPERTY_GET,
-							    BATT_STATUS, 0);
-		if (!ret && battmgr->status.status == POWER_SUPPLY_STATUS_DISCHARGING) {
-			if (psp != POWER_SUPPLY_PROP_CAPACITY)
-				ret = qcom_battmgr_request_property(battmgr,
-								    BATTMGR_BAT_PROPERTY_GET,
-								    BATT_CAPACITY, 0);
-			if (!ret && battmgr->status.percent == 0)
-				ret = qcom_battmgr_request_property(battmgr,
-								    BATTMGR_BAT_PROPERTY_GET,
-								    BATT_CURR_NOW, 0);
-			if (!ret && battmgr->status.percent == 0 &&
-			    battmgr->status.current_now == 0)
-				ret = -ENODATA;
-		}
-	}
 	mutex_unlock(&battmgr->lock);
 
 	return ret;
@@ -1364,7 +1340,8 @@ static void qcom_battmgr_notification(struct qcom_battmgr *battmgr,
 	case NOTIF_BAT_STATUS:
 	case NOTIF_BAT_PROPERTY:
 	case NOTIF_BAT_CHARGING_STATE:
-		power_supply_changed(battmgr->bat_psy);
+		if (battmgr->bat_psy)
+			power_supply_changed(battmgr->bat_psy);
 		break;
 	case NOTIF_USB_PROPERTY:
 		power_supply_changed(battmgr->usb_psy);
@@ -1833,9 +1810,11 @@ static const struct of_device_id qcom_battmgr_of_variants[] = {
 	{ .compatible = "qcom,kaanapali-pmic-glink", .data = (void *)QCOM_BATTMGR_SM8550 },
 	{ .compatible = "qcom,sc8180x-pmic-glink", .data = (void *)QCOM_BATTMGR_SC8280XP },
 	{ .compatible = "qcom,sc8280xp-pmic-glink", .data = (void *)QCOM_BATTMGR_SC8280XP },
+	{ .compatible = "qcom,sm8350-pmic-glink", .data = (void *)QCOM_BATTMGR_SM8350 },
+	{ .compatible = "qcom,sm8450-pmic-glink", .data = (void *)QCOM_BATTMGR_SM8450 },
 	{ .compatible = "qcom,sm8550-pmic-glink", .data = (void *)QCOM_BATTMGR_SM8550 },
 	{ .compatible = "qcom,x1e80100-pmic-glink", .data = (void *)QCOM_BATTMGR_X1E80100 },
-	/* Unmatched devices falls back to QCOM_BATTMGR_SM8350 */
+	/* Unmatched devices fall back to QCOM_BATTMGR_SM8450 */
 	{}
 };
 
@@ -1873,7 +1852,7 @@ static int qcom_battmgr_probe(struct auxiliary_device *adev,
 	if (match)
 		battmgr->variant = (unsigned long)match->data;
 	else
-		battmgr->variant = QCOM_BATTMGR_SM8350;
+		battmgr->variant = QCOM_BATTMGR_SM8450;
 
 	ret = qcom_battmgr_charge_control_thresholds_init(battmgr);
 	if (ret < 0)
@@ -1915,15 +1894,22 @@ static int qcom_battmgr_probe(struct auxiliary_device *adev,
 			return dev_err_probe(dev, PTR_ERR(battmgr->wls_psy),
 					     "failed to register wireless charing power supply\n");
 	} else {
-		if (battmgr->variant == QCOM_BATTMGR_SM8550)
-			psy_desc = &sm8550_bat_psy_desc;
-		else
-			psy_desc = &sm8350_bat_psy_desc;
+		/*
+		 * SM8350 platforms use an external fuel gauge for battery
+		 * telemetry while ADSP charger_pd leaves battery properties
+		 * unfilled; only register USB and wireless supplies there.
+		 */
+		if (battmgr->variant != QCOM_BATTMGR_SM8350) {
+			if (battmgr->variant == QCOM_BATTMGR_SM8550)
+				psy_desc = &sm8550_bat_psy_desc;
+			else
+				psy_desc = &sm8350_bat_psy_desc;
 
-		battmgr->bat_psy = devm_power_supply_register(dev, psy_desc, &psy_cfg);
-		if (IS_ERR(battmgr->bat_psy))
-			return dev_err_probe(dev, PTR_ERR(battmgr->bat_psy),
-					     "failed to register battery power supply\n");
+			battmgr->bat_psy = devm_power_supply_register(dev, psy_desc, &psy_cfg);
+			if (IS_ERR(battmgr->bat_psy))
+				return dev_err_probe(dev, PTR_ERR(battmgr->bat_psy),
+						     "failed to register battery power supply\n");
+		}
 
 		battmgr->usb_psy = devm_power_supply_register(dev, &sm8350_usb_psy_desc, &psy_cfg_supply);
 		if (IS_ERR(battmgr->usb_psy))
