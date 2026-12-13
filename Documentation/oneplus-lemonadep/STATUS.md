@@ -13,7 +13,7 @@
 
 ✅ works · 🟡 partial · ⚪ not measured · 🔴 blocked
 
-Measured on `LE2123` (1 unit), kernel `7.3.8-g699c33af851f` (`2026-12-11`) through `7.3.8-gf967916dca32-dirty` (commit `411b3e933`, `2026-12-13`). Results do not transfer to other units or models.
+Measured on `LE2123` (1 unit), kernel `7.3.8-g699c33af851f` (`2026-12-11`) through `7.3.8-g44b3aa6a1f37` (commit `44b3aa6a1`, `2026-12-13`). Results do not transfer to other units or models.
 
 ## 🧱 Core
 
@@ -21,7 +21,7 @@ Measured on `LE2123` (1 unit), kernel `7.3.8-g699c33af851f` (`2026-12-11`) throu
 |---|---|---|---|
 | ✅ | Boot, storage | Flashed `boot_b` + `vendor_boot_b`, UFS 6 LUNs (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | |
 | ✅ | Fastboot return | Automatic: panic (`8.1 s`), watchdog (`42.2 s`), broken boot (`15.1 s`, `699c33af851f`, `2026-12-11`) | Hardware watchdog not exposed (TZ-owned) |
-| 🟡 | Thermal, cpufreq | 32 zones, 3 cpufreq policies (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`); 6 s burn (`2026-12-11`) | `vadc@3100` `-22` / 4 `temp-alarm` deferred ([#56](https://github.com/omnipha/linux-qualcomm-sm8350/issues/56)); sustained load |
+| 🟡 | Thermal, cpufreq | 35 zones (29 TSENS, `bq28z610-0`, 5 PMIC), 3 cpufreq policies (`7.3.8-g44b3aa6a1f37`, `44b3aa6a1`, `2026-12-13`); 6 s burn (`2026-12-11`) | Sustained load |
 | 🟡 | Stability | `4.5 h` uptime, 0 failed units, 0 PON faults (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | Long soak; [#37](https://github.com/omnipha/linux-qualcomm-sm8350/issues/37) SoC reset cause unknown |
 | ✅ | Persistent rootfs | Debian ext4 on `sda21`/`sda20`, `deck`/`keel`/`rudder` (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | |
 
