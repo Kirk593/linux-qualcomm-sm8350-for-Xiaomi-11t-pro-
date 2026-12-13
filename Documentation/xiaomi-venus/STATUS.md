@@ -7,7 +7,7 @@
 ![State](https://img.shields.io/badge/state-first%20boot-yellowgreen)
 ![Units](https://img.shields.io/badge/measured%20on-1%20unit-lightgrey)
 
-[⬅ Back to overview](../../README.md) · [🔬 Full measurements](status-details.md) · [🛠️ Build](BUILD.md) · [🔬 OnePlus 9 Pro status](../oneplus-lemonadep/STATUS.md)
+[⬅ Back to overview](../../README.md) · [🔬 Full measurements](status-details.md) · [🛠️ Build](BUILD.md) · [🧭 Bring-up plan](BRINGUP.md) · [🔬 OnePlus 9 Pro status](../oneplus-lemonadep/STATUS.md)
 
 </div>
 
@@ -19,38 +19,38 @@ Measured on `M2011K2G` (`1` unit, `VMWARE006`), kernel `7.3.8-gd53cfe8a396f` (co
 
 | | Area | State | Open |
 |---|---|---|---|
-| ✅ | Boot, storage | Flashed `boot_b` + hybrid `vendor_boot_b`, UFS 6 LUNs (`sda1..sda34`) (`7.3.8-gd53cfe8a396f`, `2026-12-13`) | Persistent rootfs ([#52](https://github.com/omnipha/linux-qualcomm-sm8350/issues/52)) |
+| ✅ | Boot, storage | Flashed `boot_b` + hybrid `vendor_boot_b`, UFS 6 LUNs (`sda1..sda34`) (`7.3.8-gd53cfe8a396f`, `2026-12-13`) | Persistent rootfs ([#52](https://github.com/omnipha/linux-qualcomm-sm8350/issues/52)); throughput & crypto ([#61](https://github.com/omnipha/linux-qualcomm-sm8350/issues/61)) |
 | ✅ | Fastboot return | `601.25 s` watchdog return to `18d1:d00d` via `nvmem-reboot-mode` (`7.3.8-gd53cfe8a396f`, `2026-12-13`) | TZ-owned WDT; panic reset untested |
-| 🟡 | Thermal, cpufreq | 33 thermal zones registered; `cpufreq-cpu4/7` trip bind `-22` (`7.3.8-gd53cfe8a396f`, `2026-12-13`) | Cpufreq scaling & thermal burn ([#53](https://github.com/omnipha/linux-qualcomm-sm8350/issues/53)) |
+| 🟡 | Thermal, cpufreq | 33 thermal zones registered; `cpufreq-cpu4/7` trip bind `-22` (`7.3.8-gd53cfe8a396f`, `2026-12-13`) | Cpufreq scaling & thermal burn ([#62](https://github.com/omnipha/linux-qualcomm-sm8350/issues/62)) |
 
 ## 🖥️ Display and input
 
 | | Area | State | Open |
 |---|---|---|---|
-| 🟡 | Display | Early `simpledrm` `1440×3200` boot log & `/ #` prompt visible ([photo](images/first-boot-display-2026-12-13.jpg), `2026-12-13`) | Framebuffer rotated; native `msm` DRM untested ([#53](https://github.com/omnipha/linux-qualcomm-sm8350/issues/53)) |
+| 🟡 | Display | Early `simpledrm` `1440×3200` boot log & `/ #` prompt visible ([photo](images/first-boot-display-2026-12-13.jpg), `2026-12-13`) | Framebuffer rotated; native `msm` DRM & backlight ([#64](https://github.com/omnipha/linux-qualcomm-sm8350/issues/64)) |
 | 🟡 | Keys | `pmic_pwrkey`, `pmic_resin`, `gpio-keys` registered (`7.3.8-gd53cfe8a396f`, `2026-12-13`) | Physical keypress events untested |
-| ⚪ | Touch | Not measured | |
-| ⚪ | GPU | Not measured | |
+| ⚪ | Touch | Not measured | ST FTS SPI ([issue #65](https://github.com/omnipha/linux-qualcomm-sm8350/issues/65)) |
+| ⚪ | GPU | Not measured | Adreno 660 & GMU ([issue #66](https://github.com/omnipha/linux-qualcomm-sm8350/issues/66)) |
 
 ## 📡 Connectivity
 
 | | Area | State | Open |
 |---|---|---|---|
-| ⚪ | Wi-Fi, Bluetooth | Not measured | |
-| 🟡 | USB | USB 2.0 gadget `1d6b:0104` (`ttyGS0`, `rndis usb0`, key-only SSH, `sudo -n id`) at `t=8 s` (`2026-12-13`) | USB host/UCSI untested ([#53](https://github.com/omnipha/linux-qualcomm-sm8350/issues/53)) |
-| ⚪ | Modem, GPS, NFC | Not measured | |
+| ⚪ | Wi-Fi, Bluetooth | Not measured | WCN6855 / QCA6490 ([issue #68](https://github.com/omnipha/linux-qualcomm-sm8350/issues/68)) |
+| 🟡 | USB | USB 2.0 gadget `1d6b:0104` (`ttyGS0`, `rndis usb0`, key-only SSH, `sudo -n id`) at `t=8 s` (`2026-12-13`) | USB 3.x / DRD / Type-C UCSI ([issue #67](https://github.com/omnipha/linux-qualcomm-sm8350/issues/67)) |
+| ⚪ | Modem, GPS, NFC | Not measured | Modem ([issue #72](https://github.com/omnipha/linux-qualcomm-sm8350/issues/72)), GPS ([issue #73](https://github.com/omnipha/linux-qualcomm-sm8350/issues/73)), NFC ([issue #74](https://github.com/omnipha/linux-qualcomm-sm8350/issues/74)) |
 
 ## 🔊 Media and sensors
 
 | | Area | State | Open |
 |---|---|---|---|
-| ⚪ | Audio | Not measured | |
-| ⚪ | Cameras | Not measured | |
-| ⚪ | Sensors, fingerprint | Not measured | |
-| ⚪ | Battery, charger | Not measured | |
+| ⚪ | Audio | Not measured | ADSP, WCD938x, dual CS35L41 ([issue #69](https://github.com/omnipha/linux-qualcomm-sm8350/issues/69)) |
+| ⚪ | Cameras | Not measured | CAMCC, CCI, CAMSS, PM8008 ([issue #71](https://github.com/omnipha/linux-qualcomm-sm8350/issues/71)) |
+| ⚪ | Sensors, fingerprint | Not measured | SLPI, Goodix, AW8697, ir-spi ([issue #70](https://github.com/omnipha/linux-qualcomm-sm8350/issues/70)) |
+| ⚪ | Battery, charger | Not measured | Fuel gauge, `qcom_battmgr`, wireless ([issue #63](https://github.com/omnipha/linux-qualcomm-sm8350/issues/63)) |
 
 ## 🔗 Evidence
 
-[Full measurements](status-details.md) · [First boot panel photo](images/first-boot-display-2026-12-13.jpg) · [Open issues](https://github.com/omnipha/linux-qualcomm-sm8350/issues)
+[Full measurements](status-details.md) · [Bring-up plan](BRINGUP.md) · [First boot panel photo](images/first-boot-display-2026-12-13.jpg) · [Open issues](https://github.com/omnipha/linux-qualcomm-sm8350/issues)
 
-Stock facts, measured 2026-12-13 after the unlock: Android 12, MIUI 13 `V13.0.8.0.SKBEUXM`, kernel `5.4.147-qgki`, A/B slots, active slot `_b`, display 1440×3200, bootloader unlocked (`fastboot getvar unlocked` = `yes`). Stock live device tree and 57 verified partition dumps are archived privately on the build host. Mainline `sm8350-xiaomi-venus.dts`, [`build-venus.sh`](../../build-venus.sh) (`--hybrid-dtb` via [`tools/venus_hybrid_dtb.py`](../../tools/venus_hybrid_dtb.py)), USB gadget console/SSH (`1d6b:0104`), and automatic `600 s` fastboot return are verified on hardware (`7.3.8-gd53cfe8a396f`). Issues: [#50](https://github.com/omnipha/linux-qualcomm-sm8350/issues/50) build, [#51](https://github.com/omnipha/linux-qualcomm-sm8350/issues/51) first boot, [#52](https://github.com/omnipha/linux-qualcomm-sm8350/issues/52) rootfs, [#53](https://github.com/omnipha/linux-qualcomm-sm8350/issues/53) bring-up order.
+Stock facts, measured 2026-12-13 after the unlock: Android 12, MIUI 13 `V13.0.8.0.SKBEUXM`, kernel `5.4.147-qgki`, A/B slots, active slot `_b`, display 1440×3200, bootloader unlocked (`fastboot getvar unlocked` = `yes`). Stock live device tree and 57 verified partition dumps are archived privately on the build host. Mainline `sm8350-xiaomi-venus.dts`, [`build-venus.sh`](../../build-venus.sh) (`--hybrid-dtb` via [`tools/venus_hybrid_dtb.py`](../../tools/venus_hybrid_dtb.py)), USB gadget console/SSH (`1d6b:0104`), and automatic `600 s` fastboot return are verified on hardware (`7.3.8-gd53cfe8a396f`). Issues: [#50](https://github.com/omnipha/linux-qualcomm-sm8350/issues/50) build, [#51](https://github.com/omnipha/linux-qualcomm-sm8350/issues/51) first boot, [#52](https://github.com/omnipha/linux-qualcomm-sm8350/issues/52) rootfs, [#53](https://github.com/omnipha/linux-qualcomm-sm8350/issues/53) bring-up plan ([#61](https://github.com/omnipha/linux-qualcomm-sm8350/issues/61)–[#74](https://github.com/omnipha/linux-qualcomm-sm8350/issues/74)).
