@@ -81,12 +81,17 @@ Facts per phone. Do not re-measure, use them. Add a block for each new phone.
 ### Xiaomi Mi 11 · `venus`
 
 - Model `M2011K2G` (EEA/Global, `venus_eea`), SoC SM8350 (`lahaina`)
-- Bootloader unlocked 2026-12-13, reported by Mi Unlock. Fastboot cross-check still open.
+- Bootloader unlocked 2026-12-13 (`fastboot getvar unlocked` = `yes`, measured). Never relock.
 - Stock OS: Android 12, MIUI 13 `V13.0.8.0.SKBEUXM`, stock kernel `5.4.147-qgki`
-- Slots: A/B, active slot at measurement `_b`
+- Slots: A/B, active slot at measurement `_b`; both slots marked successful
 - Display: 1440x3200
+- Fastboot: USB `18d1:d00d`; by keys: device off, hold volume down + power. The unit is attached to the `VMWARE006` host.
+- `fastboot boot` is not supported for partition reads (`max-fetch-size` missing); `fastboot boot <image>` works (TWRP 3.7.0 booted from RAM).
+- You may flash `boot_*`, `vendor_boot_*`, `dtbo_*`, `vbmeta_*` and `userdata`. Never write boot-chain firmware partitions (`xbl*`, `abl*`, `tz*`, `hyp*`, `aop*`, `devcfg*`, `keymaster*`, `cpucp*`, `imagefv*`, `qupfw*`, `shrm*`, `uefisecapp*`, `multiimgoem*`, `featenabler*`, `dsp*`, `modem*`, `bluetooth*`) or calibration (`persist`, `persistbak`, `modemst1/2`, `fsg`, `fsc`, `devinfo`, `secdata`).
+- Stock backups: 57 partition images with SHA-256 on the build host under `~/phone-second-life-data/mb015/backups/2026-12-13-twrp-readonly/parts/`.
+- Stock device tree: Xiaomi ships no DTS sources. Evidence is the decompiled live tree of the running stock kernel in the `phone-second-life` repository, `devices/mb015/stock-config/2026-12-13/recovery/` (private). Stock kernel drivers: `~/github_repos/Xiaomi_Kernel_OpenSource`, branch `venus-r-oss`.
+- Issues carry the `device:venus` label. Never work on `device:lemonadep` issues from a venus assignment and vice versa.
 - No device tree and no mainline boot yet. Everything is unmeasured.
-- Stock DT sources: `phone-second-life` repository, `devices/mb015/` (private).
 
 ## Where things live
 

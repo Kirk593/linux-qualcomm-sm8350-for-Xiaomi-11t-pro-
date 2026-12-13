@@ -51,4 +51,4 @@ The unit is in hand and the bootloader is unlocked. No mainline Linux has been b
 
 [Open issues](https://github.com/omnipha/linux-qualcomm-sm8350/issues)
 
-Stock facts from the device file, measured 2026-12-04 before the unlock: Android 12, MIUI 13 `V13.0.8.0.SKBEUXM`, kernel `5.4.147-qgki`, A/B slots, active slot `_b`, display 1440×3200. The unlock on 2026-12-13 was reported by Mi Unlock; a fastboot cross-check is still open. No device tree for `venus` exists in this tree yet.
+Stock facts, measured 2026-12-13 after the unlock: Android 12, MIUI 13 `V13.0.8.0.SKBEUXM`, kernel `5.4.147-qgki`, A/B slots, active slot `_b`, display 1440×3200, bootloader unlocked (`fastboot getvar unlocked` = `yes`). Stock live device tree and 57 verified partition dumps are archived privately on the build host. No device tree for `venus` exists in this tree yet. Issues: [#50](https://github.com/omnipha/linux-qualcomm-sm8350/issues/50) build, [#51](https://github.com/omnipha/linux-qualcomm-sm8350/issues/51) first boot, [#52](https://github.com/omnipha/linux-qualcomm-sm8350/issues/52) rootfs, [#53](https://github.com/omnipha/linux-qualcomm-sm8350/issues/53) bring-up order.
