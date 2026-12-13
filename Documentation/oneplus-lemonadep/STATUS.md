@@ -13,49 +13,49 @@
 
 ✅ works · 🟡 partial · ⚪ not measured · 🔴 blocked
 
-Measured on one unit, kernel `7.3.8-g699c33af851f` and later. Results do not transfer to other units or models.
+Measured on `LE2123` (1 unit), kernel `7.3.8-g699c33af851f` (`2026-12-11`) through `7.3.8-gf967916dca32-dirty` (commit `411b3e933`, `2026-12-13`). Results do not transfer to other units or models.
 
 ## 🧱 Core
 
 | | Area | State | Open |
 |---|---|---|---|
-| ✅ | Boot, storage | Boots from flashed `boot` + `vendor_boot`, UFS with 6 LUNs | |
-| ✅ | Fastboot return | Automatic: panic, watchdog, broken boot | Hardware watchdog not exposed |
-| ✅ | Thermal, cpufreq | 29 thermal sensors, 3 cpufreq policies | Sustained load |
-| 🟡 | Stability | One unplanned reset under investigation | Root cause |
-| ✅ | Persistent rootfs | Debian ext4 on UFS, survives reboot | |
+| ✅ | Boot, storage | Flashed `boot_b` + `vendor_boot_b`, UFS 6 LUNs (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | |
+| ✅ | Fastboot return | Automatic: panic (`8.1 s`), watchdog (`42.2 s`), broken boot (`15.1 s`, `699c33af851f`, `2026-12-11`) | Hardware watchdog not exposed (TZ-owned) |
+| 🟡 | Thermal, cpufreq | 32 zones, 3 cpufreq policies (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`); 6 s burn (`2026-12-11`) | `vadc@3100` `-22` / 4 `temp-alarm` deferred ([#56](https://github.com/omnipha/linux-qualcomm-sm8350/issues/56)); sustained load |
+| 🟡 | Stability | `4.5 h` uptime, 0 failed units, 0 PON faults (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | Long soak; [#37](https://github.com/omnipha/linux-qualcomm-sm8350/issues/37) SoC reset cause unknown |
+| ✅ | Persistent rootfs | Debian ext4 on `sda21`/`sda20`, `deck`/`keel`/`rudder` (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | |
 
 ## 🖥️ Display and input
 
 | | Area | State | Open |
 |---|---|---|---|
-| ✅ | Display | 1080×2412 @ 120 Hz, native `msm` DRM, backlight | |
-| ✅ | Touch | Synaptics TCM probe, touch bound in keel | Finger tap on device |
-| ✅ | GPU | Adreno 660, freedreno GLES 3.2 | |
-| ✅ | Haptics | Force-feedback rumble | |
-| ✅ | Keys | Power, volume up/down registered | Physical press |
+| ✅ | Display | 1080×2412 @ 120 Hz, native `msm` DRM, backlight (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | |
+| 🟡 | Touch | Synaptics TCM `s3908` probed, bound in `keel` (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | Real finger tap; boot warns `256` vs `132` B ([#57](https://github.com/omnipha/linux-qualcomm-sm8350/issues/57)) |
+| ✅ | GPU | Adreno 660, `freedreno` GLES 3.2 (`115.4 FPS`), devfreq `315–840 MHz` (`2181d8cd1`, `2026-12-11`) | |
+| ✅ | Haptics | AW8697 `/dev/input/event5` (`2026-12-13`); `FF_RUMBLE` ioctl (`9fc283da1`, `2026-12-12`) | |
+| 🟡 | Keys | Power, volume up/down input devices registered (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | Physical key press |
 
 ## 📡 Connectivity
 
 | | Area | State | Open |
 |---|---|---|---|
-| ✅ | Wi-Fi | WCN6855, dual-band scan, 5 GHz Wi-Fi 6, DHCP | |
-| ✅ | Bluetooth | `hci0` up, discovery scan | Pairing, audio |
-| ✅ | USB | DWC3, gadget and host, Type-C/UCSI PD 3.0 | 5 Gbps on USB 2 cable only |
-| 🟡 | Modem | MPSS running, QMI DMS/NAS, `rmnet_ipa0` up | No SIM / data call |
-| 🟡 | GPS | QMI LOC, 1 Hz NMEA indoors | Outdoor fix |
-| ✅ | NFC | `nfc0` up, NCI commands answered | Physical tag test |
+| ✅ | Wi-Fi | WCN6855 5 GHz Wi-Fi 6 (`-67 dBm`, `576/1153 Mbps`), DHCP, `deck` `nl80211` (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | |
+| ✅ | Bluetooth | `hci0` `UP RUNNING`, BT `5.2` (`2026-12-13`); 76-device scan (`b5b9b9080`, `2026-12-12`) | Pairing, audio |
+| 🟡 | USB | DWC3 host/gadget, Type-C/UCSI PD 3.0 (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | USB 5 Gbps wire test (USB 2 cable only) |
+| 🟡 | Modem | MPSS `running`, `rmnet_ipa0` `UP`, QMI DMS/NAS (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | SIM card / data call |
+| 🟡 | GPS | QMI LOC `standalone` (`2026-12-13`); 1 Hz NMEA indoors (`c8b3ae65917e`, `2026-12-11`) | Outdoor GPS fix |
+| 🟡 | NFC | SN100T `nfc0` present (`2026-12-13`); NCI genetlink commands (`9fc283da1`, `2026-12-12`) | Physical NFC tag test |
 
 ## 🔊 Media and sensors
 
 | | Area | State | Open |
 |---|---|---|---|
-| ✅ | Audio | Speaker and headphone playback, dual-mic capture | Headset plug-in |
-| ✅ | Cameras | All 5 cameras raw capture, 3 VCM actuators | OIS |
-| ✅ | Sensors | Accel, gyro, ALS, proximity, magnetometer streaming | |
-| ✅ | Fingerprint | Goodix G3S over QSEECOM TEE, capture command | Physical finger |
-| 🟡 | Hall sensors | IST8801 readings and threshold IRQs | Physical slider |
-| ✅ | Battery, charger | Fuel gauge, USB/wireless charger supplies | |
+| 🟡 | Audio | ALSA `card 0`, `event6` (`2026-12-13`); playback, dual-DMIC, UCM2 (`8f9061973`, `2026-12-12`) | Physical headset plug-in |
+| ✅ | Cameras | `/dev/media0` 57 nodes (`2026-12-13`); all 5 sensors raw capture, 3 VCMs (`10b71d0a4`, `2026-12-12`) | OIS (closed firmware) |
+| ✅ | Sensors | SLPI `running`, accel/ALS/proximity/compass streaming (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | |
+| 🟡 | Fingerprint | `/dev/goodix_fp` + `/dev/tee0` (`2026-12-13`); QSEECOM TA capture + HBM (`d4536af02`, `2026-12-12`) | Physical fingerprint enroll / match |
+| 🟡 | Hall sensors | IST8801 `hall-up`/`hall-down` live readings (`2026-12-13`); threshold IRQs (`6fa5d37e0`, `2026-12-12`) | Physical hall slider movement |
+| ✅ | Battery, charger | `bq28z610-0` + `qcom-battmgr` USB/WLS, UPower clean (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | Wireless pad charging test |
 
 ## 🔗 Evidence
 
