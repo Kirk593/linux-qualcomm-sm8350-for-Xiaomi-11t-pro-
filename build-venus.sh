@@ -4,10 +4,9 @@
 # Reproducible kernel, DTB, initramfs, and Android Boot Image packaging script
 # for the Xiaomi Mi 11 (M2011K2G, venus, SM8350 / lahaina).
 #
-# Reuses shared SM8350 packaging helpers (tools/sm8350_build_common.sh) while
-# keeping venus-specific header offsets unassumed until measured from stock
-# venus boot_b.img / vendor_boot_b.img (or supplied via --stock-boot /
-# --stock-vendor-boot / explicit offset flags).
+# Reuses shared SM8350 packaging helpers (tools/sm8350_build_common.sh) with
+# boot/vendor_boot header defaults measured from stock venus MIUI 13 dumps
+# (V13.0.8.0.SKBEUXM boot_b.img / vendor_boot_b.img).
 
 set -euo pipefail
 
@@ -38,9 +37,12 @@ INPLACE_STOCK_VBOOT=0
 CUSTOM_DTB="${CUSTOM_DTB:-}"
 KERNEL_IMAGE="${KERNEL_IMAGE:-Image}"
 BUSYBOX="${BUSYBOX:-}"
+BUSYBOX_DEB="${BUSYBOX_DEB:-${HOME}/sm7635-build/busybox-static_1.37.0-7ubuntu1_arm64.deb}"
+DROPBEAR_BIN="${DROPBEAR_BIN:-}"
 DROPBEAR_DIR="${DROPBEAR_DIR:-}"
+DROPBEAR_TARBALL="${DROPBEAR_TARBALL:-${HOME}/sm7635-build/dropbear-2026.94.tar.bz2}"
 SSH_AUTHORIZED_KEYS="${SSH_AUTHORIZED_KEYS:-}"
-DEFAULT_CMDLINE="earlycon=tty0,115200n8 console=ttyGS0 console=tty0 loglevel=7 printk.time=1 clk_ignore_unused pd_ignore_unused nokaslr qcom_scm.download_mode=0 panic_on_no_udc=1 panic=5 oops=panic venus_watchdog=600"
+DEFAULT_CMDLINE="earlycon=tty0,115200n8 console=ttyGS0 console=ttyMSM0,115200n8 console=tty0 loglevel=7 printk.time=1 clk_ignore_unused pd_ignore_unused nokaslr qcom_scm.download_mode=0 ramoops.ecc=16 panic_on_no_udc=1 panic=5 oops=panic venus_watchdog=600"
 CMDLINE="${CMDLINE:-${DEFAULT_CMDLINE}}"
 VENDOR_CMDLINE="${VENDOR_CMDLINE:-}"
 
@@ -51,18 +53,19 @@ SYNC_DEFCONFIG=0
 DTC_SYMBOLS=0
 INITRAMFS_ONLY=0
 
-# Stock venus boot_b / vendor_boot_b header fields are not yet verified in-tree
-# (stock dumps live on VMWARE006; issue #50). Populate via --stock-boot /
-# --stock-vendor-boot or explicit flags once measured on stock venus images.
+# Measured on stock MIUI 13 boot_b.img / vendor_boot_b.img (V13.0.8.0.SKBEUXM, Android 12):
+# header_version=3, pagesize=4096, base=0x0, kernel_offset=0x8000,
+# ramdisk_offset=0x1000000, tags_offset=0x100, dtb_offset=0x1f00000,
+# os_version=11.0.0, os_patch_level=2022-10.
 BOOT_HEADER_VERSION="${BOOT_HEADER_VERSION:-3}"
-BOOT_PAGE_SIZE="${BOOT_PAGE_SIZE:-}"
-BOOT_BASE="${BOOT_BASE:-}"
-BOOT_KERNEL_OFFSET="${BOOT_KERNEL_OFFSET:-}"
-BOOT_RAMDISK_OFFSET="${BOOT_RAMDISK_OFFSET:-}"
-BOOT_TAGS_OFFSET="${BOOT_TAGS_OFFSET:-}"
-BOOT_DTB_OFFSET="${BOOT_DTB_OFFSET:-}"
-BOOT_OS_VERSION="${BOOT_OS_VERSION:-}"
-BOOT_OS_PATCH_LEVEL="${BOOT_OS_PATCH_LEVEL:-}"
+BOOT_PAGE_SIZE="${BOOT_PAGE_SIZE:-4096}"
+BOOT_BASE="${BOOT_BASE:-0x00000000}"
+BOOT_KERNEL_OFFSET="${BOOT_KERNEL_OFFSET:-0x00008000}"
+BOOT_RAMDISK_OFFSET="${BOOT_RAMDISK_OFFSET:-0x01000000}"
+BOOT_TAGS_OFFSET="${BOOT_TAGS_OFFSET:-0x00000100}"
+BOOT_DTB_OFFSET="${BOOT_DTB_OFFSET:-0x01f00000}"
+BOOT_OS_VERSION="${BOOT_OS_VERSION:-11.0.0}"
+BOOT_OS_PATCH_LEVEL="${BOOT_OS_PATCH_LEVEL:-2022-10}"
 BOOT_BOARD="${BOOT_BOARD:-}"
 
 usage() {
@@ -95,7 +98,10 @@ Options:
   --vendor-ramdisk PATH      Use custom LZ4 cpio vendor ramdisk for vendor_boot.img
   --kernel NAME              Kernel image to pack into boot.img: Image (default) or Image.gz
   --busybox PATH             Use an explicit aarch64 static busybox binary
+  --busybox-deb PATH         Use an explicit busybox-static arm64 .deb package
+  --dropbear-bin PATH        Use an explicit aarch64 static dropbear binary
   --dropbear-dir PATH        Copy an arm64 dropbear root overlay dir into initramfs for SSH
+  --dropbear-tar PATH        Use an explicit dropbear source tarball
   --authorized-keys PATH     Install SSH authorized_keys into initramfs /root/.ssh/authorized_keys
   --cmdline STR              Override kernel command line
   --vendor-cmdline STR       Override vendor_boot command line
@@ -129,13 +135,17 @@ while [ "$#" -gt 0 ]; do
 		--vendor-ramdisk) VENDOR_RAMDISK="$2"; shift 2 ;;
 		--kernel) KERNEL_IMAGE="$2"; shift 2 ;;
 		--busybox) BUSYBOX="$2"; shift 2 ;;
+		--busybox-deb) BUSYBOX_DEB="$2"; shift 2 ;;
+		--dropbear-bin) DROPBEAR_BIN="$2"; shift 2 ;;
 		--dropbear-dir) DROPBEAR_DIR="$2"; shift 2 ;;
+		--dropbear-tar) DROPBEAR_TARBALL="$2"; shift 2 ;;
 		--authorized-keys) SSH_AUTHORIZED_KEYS="$2"; shift 2 ;;
 		--cmdline) CMDLINE="$2"; shift 2 ;;
 		--vendor-cmdline) VENDOR_CMDLINE="$2"; shift 2 ;;
 		--out-dir) OUT_DIR="$2"; shift 2 ;;
 		--dist-dir) DIST_DIR="$2"; shift 2 ;;
 		-j|--jobs) JOBS="$2"; shift 2 ;;
+		-j[0-9]*) JOBS="${1#-j}"; shift ;;
 		-h|--help) usage; exit 0 ;;
 		*)
 			echo "ERROR: unknown option: $1" >&2
@@ -160,7 +170,18 @@ fi
 # shellcheck source=tools/sm8350_build_common.sh
 . "${REPO_ROOT}/tools/sm8350_build_common.sh"
 
-parse_stock_headers() {
+	stock_boot_check="${STOCK_BOOT}"
+	stock_vboot_check="${STOCK_VENDOR_BOOT}"
+	default_parts_dir="${HOME}/phone-second-life-data/mb015/backups/2026-12-13-twrp-readonly/parts"
+	if [ -z "${stock_boot_check}" ] && [ -f "${default_parts_dir}/boot_b.img" ]; then
+		stock_boot_check="${default_parts_dir}/boot_b.img"
+	fi
+	if [ -z "${stock_vboot_check}" ] && [ -f "${default_parts_dir}/vendor_boot_b.img" ]; then
+		stock_vboot_check="${default_parts_dir}/vendor_boot_b.img"
+	fi
+	STOCK_BOOT="${stock_boot_check}"
+	STOCK_VENDOR_BOOT="${stock_vboot_check}"
+	parse_stock_headers() {
 	if [ -n "${STOCK_BOOT}" ]; then
 		[ -f "${STOCK_BOOT}" ] || { echo "ERROR: STOCK_BOOT not found: ${STOCK_BOOT}" >&2; exit 1; }
 		mkdir -p "${TMP_DIR}/stock_boot"
@@ -322,7 +343,18 @@ if [ "${INITRAMFS_ONLY}" -eq 1 ]; then
 	exit 0
 fi
 
-parse_stock_headers
+	stock_boot_check="${STOCK_BOOT}"
+	stock_vboot_check="${STOCK_VENDOR_BOOT}"
+	default_parts_dir="${HOME}/phone-second-life-data/mb015/backups/2026-12-13-twrp-readonly/parts"
+	if [ -z "${stock_boot_check}" ] && [ -f "${default_parts_dir}/boot_b.img" ]; then
+		stock_boot_check="${default_parts_dir}/boot_b.img"
+	fi
+	if [ -z "${stock_vboot_check}" ] && [ -f "${default_parts_dir}/vendor_boot_b.img" ]; then
+		stock_vboot_check="${default_parts_dir}/vendor_boot_b.img"
+	fi
+	STOCK_BOOT="${stock_boot_check}"
+	STOCK_VENDOR_BOOT="${stock_vboot_check}"
+	parse_stock_headers
 
 missing_hdr=0
 for var_name in BOOT_PAGE_SIZE BOOT_BASE BOOT_KERNEL_OFFSET BOOT_RAMDISK_OFFSET BOOT_TAGS_OFFSET BOOT_DTB_OFFSET; do
@@ -349,6 +381,26 @@ case "${KERNEL_IMAGE}" in
 esac
 
 sm8350_pack_android_images
+
+# Verify required initramfs contents (ttyGS0 gadget, key-only SSH, sudo, fastboot return).
+cpio_list="${TMP_DIR}/initramfs.list"
+lz4 -d -c "${DIST_DIR}/initramfs.cpio.lz4" | cpio -t --quiet > "${cpio_list}"
+for req in \
+	"init" \
+	"bin/busybox" \
+	"sbin/gadget-setup.sh" \
+	"sbin/venus-reboot-fastboot" \
+	"sbin/reboot-bootloader" \
+	"usr/bin/sudo" \
+	"usr/sbin/dropbear" \
+	"root/.ssh/authorized_keys" \
+	"etc/sudoers"
+do
+	grep -qxE "(\./)?${req}" "${cpio_list}" || {
+		echo "ERROR: initramfs missing required entry: ${req}" >&2
+		exit 1
+	}
+done
 
 if [ -n "${STOCK_BOOT}" ] || [ -n "${STOCK_VENDOR_BOOT}" ]; then
 	verify_stock_header_parity
