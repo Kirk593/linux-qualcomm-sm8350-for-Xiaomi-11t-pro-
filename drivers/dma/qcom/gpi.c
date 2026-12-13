@@ -527,6 +527,7 @@ struct gpi_desc {
 	struct gchan *gchan;
 	struct gpi_tre tre[MAX_TRE];
 	u32 num_tre;
+	bool link_rx;
 };
 
 static const u32 GPII_CHAN_DIR[MAX_CHANNELS_PER_GPII] = {
@@ -992,6 +993,45 @@ gpi_free_desc:
 	gpi_desc = NULL;
 }
 
+/* retire paired TX descriptor when an I2C linked RX transfer completes */
+static void gpi_retire_linked_tx(struct gpii *gpii)
+{
+	struct gchan *tx_chan = &gpii->gchan[GPI_TX_CHAN];
+	struct gpi_ring *tx_ring = &tx_chan->ch_ring;
+	struct virt_dma_desc *vd;
+	struct gpi_desc *gpi_desc;
+	unsigned long flags;
+	void *rp;
+
+	if (unlikely(tx_chan->pm_state != ACTIVE_STATE))
+		return;
+
+	spin_lock_irqsave(&tx_chan->vc.lock, flags);
+	vd = vchan_next_desc(&tx_chan->vc);
+	if (!vd) {
+		spin_unlock_irqrestore(&tx_chan->vc.lock, flags);
+		return;
+	}
+
+	gpi_desc = to_gpi_desc(vd);
+	if (!gpi_desc->link_rx) {
+		spin_unlock_irqrestore(&tx_chan->vc.lock, flags);
+		return;
+	}
+
+	rp = tx_ring->rp + (gpi_desc->num_tre * tx_ring->el_size);
+	if (rp >= (tx_ring->base + tx_ring->len))
+		rp -= tx_ring->len;
+	tx_ring->rp = rp;
+	smp_wmb();
+
+	dma_cookie_complete(&vd->tx);
+	list_del(&vd->node);
+	spin_unlock_irqrestore(&tx_chan->vc.lock, flags);
+
+	kfree(gpi_desc);
+}
+
 /* processing transfer completion events */
 static void gpi_process_xfer_compl_event(struct gchan *gchan,
 					 struct xfer_compl_event *compl_event)
@@ -1041,6 +1081,9 @@ static void gpi_process_xfer_compl_event(struct gchan *gchan,
 
 	/* update must be visible to other cores */
 	smp_wmb();
+
+	if (gchan->chid == GPI_RX_CHAN && gchan->protocol == QCOM_GPI_I2C)
+		gpi_retire_linked_tx(gpii);
 
 	chid = compl_event->chid;
 	if (compl_event->code == MSM_GPI_TCE_EOT && gpii->ieob_set) {
@@ -1845,6 +1888,10 @@ gpi_prep_slave_sg(struct dma_chan *chan, struct scatterlist *sgl,
 		i = gpi_create_spi_tre(gchan, gpi_desc, sgl, direction);
 	} else if (gchan->protocol == QCOM_GPI_I2C) {
 		i = gpi_create_i2c_tre(gchan, gpi_desc, sgl, direction, flags);
+		if (direction == DMA_MEM_TO_DEV &&
+		    ((struct gpi_i2c_config *)gchan->config)->op == I2C_WRITE &&
+		    ((struct gpi_i2c_config *)gchan->config)->multi_msg)
+			gpi_desc->link_rx = true;
 	} else {
 		dev_err(dev, "invalid peripheral: %d\n", gchan->protocol);
 		kfree(gpi_desc);
