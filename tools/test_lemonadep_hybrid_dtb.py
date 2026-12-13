@@ -83,6 +83,11 @@ SYNTHETIC_STOCK_DTS = """/dts-v1/;
 \t\tserial0 = "/soc/serial@99c000";
 \t};
 
+\tmem-offline {
+\t\tcompatible = "qcom,mem-offline";
+\t\tmboxes = <0x02 0x00>;
+\t};
+
 \tsoc {
 \t\t#address-cells = <1>;
 \t\t#size-cells = <1>;
@@ -236,7 +241,52 @@ SYNTHETIC_STOCK_DTS = """/dts-v1/;
 \t\t};
 
 \t\tqcom,qmp-aop@c300000 {
-\t\t\tcompatible = "qcom,aoss-qmp";
+\t\t\tcompatible = "qcom,qmp-mbox";
+\t\t\tmboxes = <0x2d 0x00 0x00>;
+\t\t\tmbox-names = "aop_qmp";
+\t\t\t#mbox-cells = <0x01>;
+\t\t\tphandle = <0x02>;
+\t\t};
+
+\t\taop-msg-client {
+\t\t\tcompatible = "qcom,debugfs-qmp-client";
+\t\t\tmboxes = <0x02 0x00>;
+\t\t\tmbox-names = "aop";
+\t\t};
+
+\t\tqcom,cpu4-cpu-ddr-qoslat {
+\t\t\tcompatible = "qcom,devfreq-qoslat";
+\t\t\tmboxes = <0x02 0x00>;
+\t\t\tphandle = <0xb3>;
+\t\t};
+
+\t\tqcom,cpu7-cpu-ddr-qoslatfloor {
+\t\t\tcompatible = "qcom,devfreq-qoslat";
+\t\t\tmboxes = <0x02 0x00>;
+\t\t\tphandle = <0xb4>;
+\t\t};
+
+\t\tqcom,spss@1880000 {
+\t\t\tcompatible = "qcom,pil-tz-generic";
+\t\t\tmboxes = <0x02 0x00>;
+\t\t\tmbox-names = "spss-pil";
+\t\t};
+
+\t\tddr-stats@c300000 {
+\t\t\tcompatible = "qcom,ddr-stats";
+\t\t\tmboxes = <0x02 0x00>;
+\t\t};
+
+\t\tsys-pm-vx@c320000 {
+\t\t\tcompatible = "qcom,sys-pm-violators", "qcom,sys-pm-lahaina";
+\t\t\tmboxes = <0x02 0x00>;
+\t\t\tmbox-names = "aop";
+\t\t};
+
+\t\tqcom,kgsl-ddr-qos {
+\t\t\tcompatible = "qcom,devfreq-qoslat";
+\t\t\tmboxes = <0x02 0x00>;
+\t\t\tphandle = <0x519>;
 \t\t};
 
 \t\trsc@18200000 {
@@ -330,6 +380,8 @@ SYNTHETIC_STOCK_DTS = """/dts-v1/;
 \t\tqcom,aopclk {
 \t\t\tcompatible = "qcom,aop-qmp-clk";
 \t\t\t#clock-cells = <1>;
+\t\t\tmboxes = <0x02 0x00>;
+\t\t\tmbox-names = "qdss_clk";
 \t\t\tphandle = <0x2f>;
 \t\t};
 
@@ -679,6 +731,39 @@ class LemonadepHybridDtbTest(unittest.TestCase):
             self.assertIn('compatible = "qcom,pil-tz-generic";', turing_blk)
             self.assertNotIn('status = "disabled"', turing_blk)
 
+    def test_qmp_aop_stale_mboxes_dropped(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            stock_dts_p = os.path.join(td, "stock.dts")
+            stock_dtb_p = os.path.join(td, "stock.dtb")
+            with open(stock_dts_p, "w", encoding="utf-8") as f:
+                f.write(SYNTHETIC_STOCK_DTS)
+            subprocess.check_call(["dtc", "-q", "-@", "-I", "dts", "-O", "dtb", "-o", stock_dtb_p, stock_dts_p])
+
+            with open(stock_dtb_p, "rb") as f:
+                hybrid_dts = hybrid.build_hybrid_dts(f.read(), hybrid.DEFAULT_BOOTARGS)
+
+            qmp_blk = _node_text(hybrid_dts, "/soc/qcom,qmp-aop@c300000")
+            self.assertIn('compatible = "qcom,sm8350-aoss-qmp", "qcom,aoss-qmp";', qmp_blk)
+            self.assertIn("#clock-cells = <0>;", qmp_blk)
+            self.assertIn("mboxes = <0x2d 0x00 0x00>;", qmp_blk)
+            self.assertNotIn("#mbox-cells", qmp_blk)
+
+            for path in (
+                "/mem-offline",
+                "/soc/qcom,aopclk",
+                "/soc/aop-msg-client",
+                "/soc/qcom,cpu4-cpu-ddr-qoslat",
+                "/soc/qcom,cpu7-cpu-ddr-qoslatfloor",
+                "/soc/qcom,spss@1880000",
+                "/soc/ddr-stats@c300000",
+                "/soc/sys-pm-vx@c320000",
+                "/soc/qcom,kgsl-ddr-qos",
+            ):
+                blk = _node_text(hybrid_dts, path)
+                self.assertNotIn("mboxes", blk, f"{path} should drop stale mboxes")
+                self.assertNotIn("mbox-names", blk, f"{path} should drop stale mbox-names")
+                self.assertNotIn('status = "disabled"', blk, f"{path} should stay intact")
+
     @unittest.skipUnless(os.path.exists(STOCK_VENDOR_BOOT_SLOT_B), "stock vendor_boot_slot_b.img not present")
     def test_real_stock_vendor_boot_size_and_phandles(self) -> None:
         stock_dtb0 = hybrid.extract_dtb0_from_vendor_boot_v3(STOCK_VENDOR_BOOT_SLOT_B)
@@ -720,6 +805,29 @@ class LemonadepHybridDtbTest(unittest.TestCase):
         self.assertNotIn("interconnects", turing_blk)
         self.assertIn('compatible = "qcom,pil-tz-generic";', turing_blk)
         self.assertNotIn('status = "disabled"', turing_blk)
+
+        # #77: /soc/qcom,qmp-aop@c300000 stays mainline AOSS QMP without #mbox-cells,
+        # and the 9 unbound downstream QMP-mailbox consumers drop stale mboxes/mbox-names.
+        qmp_blk = _node_text(dts, "/soc/qcom,qmp-aop@c300000")
+        self.assertIn('compatible = "qcom,sm8350-aoss-qmp", "qcom,aoss-qmp";', qmp_blk)
+        self.assertIn("#clock-cells = <0>;", qmp_blk)
+        self.assertIn("mboxes = <0x2d 0x00 0x00>;", qmp_blk)
+        self.assertNotIn("#mbox-cells", qmp_blk)
+        for path in (
+            "/mem-offline",
+            "/soc/qcom,aopclk",
+            "/soc/aop-msg-client",
+            "/soc/qcom,cpu4-cpu-ddr-qoslat",
+            "/soc/qcom,cpu7-cpu-ddr-qoslatfloor",
+            "/soc/qcom,spss@1880000",
+            "/soc/ddr-stats@c300000",
+            "/soc/sys-pm-vx@c320000",
+            "/soc/qcom,kgsl-ddr-qos",
+        ):
+            blk = _node_text(dts, path)
+            self.assertNotIn("mboxes", blk, f"{path} should drop stale mboxes in real hybrid DTS")
+            self.assertNotIn("mbox-names", blk, f"{path} should drop stale mbox-names in real hybrid DTS")
+        self.assertIsNone(re.search(r"mboxes\s*=\s*<0x0?2\b", dts))
 
         with tempfile.TemporaryDirectory() as td:
             dts_p = os.path.join(td, "hybrid.dts")

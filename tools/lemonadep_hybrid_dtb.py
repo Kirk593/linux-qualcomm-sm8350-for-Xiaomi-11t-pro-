@@ -1580,6 +1580,32 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 
     dts = replace_node_body(dts, "/soc/qcom,qmp-aop@c300000", _aoss_qmp)
 
+    # Drop stale mboxes/mbox-names on the 9 stock downstream QMP-mailbox
+    # consumer nodes (#77). None of them have a bound mainline driver or
+    # request a mailbox channel, whereas qcom_aoss_qmp exposes qcom,qmp and
+    # #clock-cells = <0> without #mbox-cells, causing fw_devlink's
+    # parse_mboxes() to log "could not get #mbox-cells for /soc/qcom,qmp-aop@c300000".
+    # Preserve the nodes and their phandles (e.g. 0x2f, 0xb3, 0xb4, 0x519).
+    for qmp_consumer in (
+        "/mem-offline",
+        "/soc/qcom,aopclk",
+        "/soc/aop-msg-client",
+        "/soc/qcom,cpu4-cpu-ddr-qoslat",
+        "/soc/qcom,cpu7-cpu-ddr-qoslatfloor",
+        "/soc/qcom,spss@1880000",
+        "/soc/ddr-stats@c300000",
+        "/soc/sys-pm-vx@c320000",
+        "/soc/qcom,kgsl-ddr-qos",
+    ):
+        try:
+            dts = replace_node_body(
+                dts,
+                qmp_consumer,
+                lambda b: del_prop(del_prop(b, "mboxes"), "mbox-names"),
+            )
+        except KeyError:
+            pass
+
     # Remove stock display/camera SMMU stream bindings so arm-smmu does not
     # hijack active bootloader MDSS splash SIDs (0x820/0xc20) into an empty
     # translated context bank.
