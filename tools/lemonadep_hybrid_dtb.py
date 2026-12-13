@@ -615,6 +615,33 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 
     dts = replace_node_body(dts, "/soc/apps-smmu@15000000", _smmu)
 
+    # Disable unused stock qcom,qsmmuv500-tbu child nodes under apps-smmu@15000000 (#75):
+    # Upstream sm8350.dtsi defines no TBU nodes, CONFIG_ARM_SMMU_QCOM_DEBUG is unset,
+    # and arm-smmu never populates child devices; leaving them enabled makes fw_devlink
+    # misparse their 1-cell downstream interconnects under mainline #interconnect-cells = <2>
+    # (even colliding slave IDs 0x200/0x211 with TLMM pinctrl phandles) and fail
+    # device_link_add(..., 0x180) once 15000000.apps-smmu has already probed.
+    for tbu_node in (
+        "anoc_1_tbu@15185000",
+        "anoc_2_tbu@15189000",
+        "mnoc_hf_0_tbu@1518d000",
+        "mnoc_hf_1_tbu@15191000",
+        "compute_dsp_1_tbu@15195000",
+        "compute_dsp_0_tbu@15199000",
+        "adsp_tbu@1519d000",
+        "anoc_1_pcie_tbu@151a1000",
+        "mnoc_sf_0_tbu@151a5000",
+        "mnoc_sf_1_tbu@151a9000",
+    ):
+        try:
+            dts = replace_node_body(
+                dts,
+                f"/soc/apps-smmu@15000000/{tbu_node}",
+                lambda b: set_prop(b, "status", '\t\t\t\tstatus = "disabled";'),
+            )
+        except KeyError:
+            pass
+
     # 7. /soc/qcom,gcc@100000 (phandle 0x31): switch to mainline qcom,gcc-sm8350
     #    Include UFS symbol clocks (0x731) and USB3 QMP PIPE clock (0x721)
     #    matching sm8350.dtsi so gcc_usb3_prim_phy_pipe_clk resolves its parent.

@@ -119,6 +119,59 @@ SYNTHETIC_STOCK_DTS = """/dts-v1/;
 
 \t\tapps-smmu@15000000 {
 \t\t\tcompatible = "arm,smmu-v2";
+\t\t\t#address-cells = <1>;
+\t\t\t#size-cells = <1>;
+\t\t\tranges;
+
+\t\t\tanoc_1_tbu@15185000 {
+\t\t\t\tcompatible = "qcom,qsmmuv500-tbu";
+\t\t\t\tphandle = <0x427>;
+\t\t\t};
+
+\t\t\tanoc_2_tbu@15189000 {
+\t\t\t\tcompatible = "qcom,qsmmuv500-tbu";
+\t\t\t\tphandle = <0x428>;
+\t\t\t};
+
+\t\t\tmnoc_hf_0_tbu@1518d000 {
+\t\t\t\tcompatible = "qcom,qsmmuv500-tbu";
+\t\t\t\tphandle = <0x429>;
+\t\t\t};
+
+\t\t\tmnoc_hf_1_tbu@15191000 {
+\t\t\t\tcompatible = "qcom,qsmmuv500-tbu";
+\t\t\t\tphandle = <0x42a>;
+\t\t\t};
+
+\t\t\tcompute_dsp_1_tbu@15195000 {
+\t\t\t\tcompatible = "qcom,qsmmuv500-tbu";
+\t\t\t\tphandle = <0x42b>;
+\t\t\t};
+
+\t\t\tcompute_dsp_0_tbu@15199000 {
+\t\t\t\tcompatible = "qcom,qsmmuv500-tbu";
+\t\t\t\tphandle = <0x42c>;
+\t\t\t};
+
+\t\t\tadsp_tbu@1519d000 {
+\t\t\t\tcompatible = "qcom,qsmmuv500-tbu";
+\t\t\t\tphandle = <0x42d>;
+\t\t\t};
+
+\t\t\tanoc_1_pcie_tbu@151a1000 {
+\t\t\t\tcompatible = "qcom,qsmmuv500-tbu";
+\t\t\t\tphandle = <0x42e>;
+\t\t\t};
+
+\t\t\tmnoc_sf_0_tbu@151a5000 {
+\t\t\t\tcompatible = "qcom,qsmmuv500-tbu";
+\t\t\t\tphandle = <0x42f>;
+\t\t\t};
+
+\t\t\tmnoc_sf_1_tbu@151a9000 {
+\t\t\t\tcompatible = "qcom,qsmmuv500-tbu";
+\t\t\t\tphandle = <0x430>;
+\t\t\t};
 \t\t};
 
 \t\tqcom,gcc@100000 {
@@ -582,6 +635,21 @@ class LemonadepHybridDtbTest(unittest.TestCase):
                 cs_blk = _node_text(merged_dts, cs_path)
                 self.assertIn('status = "disabled";', cs_blk, f"{cs_path} should be disabled")
 
+            for tbu_node in (
+                "anoc_1_tbu@15185000",
+                "anoc_2_tbu@15189000",
+                "mnoc_hf_0_tbu@1518d000",
+                "mnoc_hf_1_tbu@15191000",
+                "compute_dsp_1_tbu@15195000",
+                "compute_dsp_0_tbu@15199000",
+                "adsp_tbu@1519d000",
+                "anoc_1_pcie_tbu@151a1000",
+                "mnoc_sf_0_tbu@151a5000",
+                "mnoc_sf_1_tbu@151a9000",
+            ):
+                tbu_blk = _node_text(merged_dts, f"/soc/apps-smmu@15000000/{tbu_node}")
+                self.assertIn('status = "disabled";', tbu_blk, f"{tbu_node} should be disabled")
+
     @unittest.skipUnless(os.path.exists(STOCK_VENDOR_BOOT_SLOT_B), "stock vendor_boot_slot_b.img not present")
     def test_real_stock_vendor_boot_size_and_phandles(self) -> None:
         stock_dtb0 = hybrid.extract_dtb0_from_vendor_boot_v3(STOCK_VENDOR_BOOT_SLOT_B)
@@ -598,6 +666,21 @@ class LemonadepHybridDtbTest(unittest.TestCase):
         ):
             cs_blk = _node_text(dts, cs_path)
             self.assertIn('status = "disabled";', cs_blk, f"{cs_path} should be disabled in real hybrid DTS")
+
+        for tbu_node in (
+            "anoc_1_tbu@15185000",
+            "anoc_2_tbu@15189000",
+            "mnoc_hf_0_tbu@1518d000",
+            "mnoc_hf_1_tbu@15191000",
+            "compute_dsp_1_tbu@15195000",
+            "compute_dsp_0_tbu@15199000",
+            "adsp_tbu@1519d000",
+            "anoc_1_pcie_tbu@151a1000",
+            "mnoc_sf_0_tbu@151a5000",
+            "mnoc_sf_1_tbu@151a9000",
+        ):
+            tbu_blk = _node_text(dts, f"/soc/apps-smmu@15000000/{tbu_node}")
+            self.assertIn('status = "disabled";', tbu_blk, f"{tbu_node} should be disabled in real hybrid DTS")
 
         # Keep #56 PMIC ADC and temp-alarm disabled-stock + -ml nodes intact.
         self.assertIn('status = "disabled";', _node_text(dts, "/soc/qcom,spmi@c440000/qcom,pmk8350@0/vadc@3100"))
