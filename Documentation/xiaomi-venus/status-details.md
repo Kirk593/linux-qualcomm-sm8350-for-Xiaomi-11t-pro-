@@ -75,3 +75,31 @@ After the automatic fastboot return completed, stock `boot_b.img` (`0cd323d2...`
   - **Mainline `qcrypto` (`qcom,sm8350-qce` at `0x1dfa000`) gap:** Upstream `drivers/crypto/Kconfig` marks `CONFIG_CRYPTO_DEV_QCE` `depends on (BROKEN && ARCH_QCOM) || COMPILE_TEST` because HLOS lacks exclusive CE access (races with TrustZone; stock `live.dts` also sets `qcom,ce-hw-shared` and `qcom,use-sw-*-algo`) and is slower than ARM64 Crypto Extensions.
   - All `/proc/crypto` selftests `passed`; userspace `AF_ALG` verification on `ARM64 CE` passed `sha256("abc")` (`826.24 MiB/s` over `64 MiB`), `xts(aes)` 4 KiB roundtrip (`xts-aes-ce`), and `cbc(aes)` 4 KiB roundtrip (`cbc-aes-ce`).
 - **Fastboot return:** Returned cleanly from mainline `7.3.8-g5ce4b60a9b4e` to fastboot (`18d1:d00d`, `706b8f49`) via `/sbin/venus-reboot-fastboot`.
+
+## Persistent Debian Rootfs on `userdata` (`7.3.8-g0f18caa5537d`, `2026-12-13`, Issue `#52`)
+
+- **Build & image SHA-256 sums (`0f18caa55`, `./build-venus.sh --hybrid-dtb --cmdline "... root=PARTLABEL=userdata rootfstype=ext4 rw rootwait"` + `Documentation/xiaomi-venus/build-venus-rootfs.sh`):**
+  - `Image` (`21,254,152` B): `dc0b9b7e57296c52b50a910f94808c1a10975a0308575c9bc1584135861d0f99`
+  - `initramfs.cpio.lz4` (`1,937,303` B): `f82deaff63844cb42b47ec731dc5a2abffeda58e4b26eb1fb20a0307c35b9775`
+  - `sm8350-xiaomi-venus.dtb` (hybrid, `455,205` B): `bf1324cc4d0c1e0c8444682fe4c851faf8b900566351b21eb6a82162f31d279b`
+  - `boot.img` (`23,199,744` B): `73f4410eff7f03db48ae6db5b69e1c26e8ede941c4866fe0aa2774351fdb853a`
+  - `vendor_boot.img` (`100,663,296` B, `dtb#0` padded `455,205 -> 476,052` B): `ce064fe7555d5f5719ad030701f243a99c99af7b7f45dbe192825c05b00b5317`
+  - `venus-rootfs.ext4` (`4,294,967,296` B): `d3c48dd3ce157bf29248f2cb73d7e1a76380c0a70df3c2921b1cbc0961a54e10`
+  - `venus-rootfs.simg` (Android sparse image flashed to `userdata` in 2 chunks `756,761 KB` + `719,392 KB`, `44.947 s`): `052b6abf32b8f728998e4d133b9f935ccbf61dd19bee00eb1cd4265515084a60`
+  - `venus-debian-trixie-arm64.packages.txt`: `4f65e084ec1392c31cfaf16dbee478651315457835389cf35ea47c2a674fc2e3`
+- **Host USB gadget observations (`VMWARE006`):**
+  - Initial boot into Debian PID 1 (`systemd 257.13-1~deb13u1`): host `dmesg` enumerated `usb 3-2` (`Bus 003 Device 108: ID 1d6b:0104`, `Product: Xiaomi Mi 11 (SM8350)`, `Manufacturer: Omnipha`, `SerialNumber: venus-0001`), `cdc_acm` `/dev/ttyACM0`, and `rndis_host` `enx020000835002` (`172.16.42.2/24 <-> 172.16.42.1/24`).
+  - Clean `systemctl reboot` without reflashing: host `dmesg` logged `usb 3-2` disconnect on `Device 108` (`22:13:13`) followed `6–7 s` later (`22:13:19–22:13:20`) by `Bus 003 Device 109: ID 1d6b:0104` (`/dev/ttyACM0` + `enx020000835002`).
+- **Rootfs carrier, systemd & persistence across reboot:**
+  - `/dev/sda34` (`PARTLABEL=userdata`, `ext4 rw,noatime`) expanded automatically via `resize2fs` on first boot to **`221G`** (`1.5G` used, `211G` avail), with `/boot/boot.img` and `/boot/vendor_boot.img` matching `/boot/SHA256SUMS` (`OK`), `755 root:root` on `/usr/lib` and `/usr/lib/modules`, and `0` failed systemd units (`systemctl --failed`).
+  - `boot_id` changed cleanly across `systemctl reboot` while persistent `systemd-journald` recorded both boots (`journalctl --list-boots`):
+    - Boot `-1`: `7b4f6db3-18a8-4eaf-b8bd-276b51b1ae34`
+    - Boot `0`: `15652a00-d224-45c9-ab2e-9af1edb9deaa`
+  - Userland changes written over SSH in boot `-1` (`/etc/venus-issue52-persist.txt`, `/home/user/issue52-persist.txt`, `/etc/ssh/sshd_config.d/98-venus-persist-check.conf`) survived into boot `0` without reflashing.
+  - `/run/boot-ok` created by `venus-boot-ok.service` after verifying `usb0` (`172.16.42.1`) + `ssh.service`, disarming `venus-watchdog.service` (`600 s`).
+  - `/usr/local/sbin/venus-kernel-update --boot /boot/boot.img --vendor-boot /boot/vendor_boot.img --sha256sums /boot/SHA256SUMS --dry-run` verified (`DRY-RUN OK: would write /dev/sde38 and /dev/sde50`).
+- **SSH, `sudo`, lock screen & Omnipha UI stack (`deck` / `keel` / `rudder`):**
+  - Password-only SSH rejected (`Permission denied (publickey).`, `rc=255`); Ed25519 key SSH works for both `user@172.16.42.1` (`uid=1000`) and `root@172.16.42.1` (`uid=0`), with passwordless `sudo -n id` -> `uid=0(root)`.
+  - Installed Omnipha packages: `deck` `0.59.0-1omnipha5` (`deck-common`, `deck-mobile-tweaks`, `deck-plugins`), `keel` `0.59.0-1omnipha7`, `rudder` `0.59.0-1omnipha6` (`rudder-common`). Debian `phosh`, `phoc`, `squeekboard`, and `phosh-osk-stevia` are not installed.
+  - Active session processes (`seat0`, `tty7`, `seatd` + `deck.service` + user `mobi.phosh.OSK.service`): `keel -v -S -C /etc/deck/keel.ini` (`WLR_RENDERER=pixman` on `simpledrm` `Unknown-1` `1440x3200 @ 60 Hz`, `scale = 3`), `/usr/libexec/deck --unlocked` (`Deck ready after 1.74s`), and `/usr/bin/rudder --allow-replacement`.
+  - Lock screen disabled (`org.gnome.desktop.screensaver lock-enabled=false`, `org.gnome.desktop.lockdown disable-lock-screen=true`, `mobi.phosh.shell.lockscreen require-unlock=false`, `idle-delay=0`).

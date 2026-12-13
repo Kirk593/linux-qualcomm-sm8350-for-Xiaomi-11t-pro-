@@ -1,6 +1,6 @@
 # Build Guide — Xiaomi Mi 11 (`M2011K2G`, `venus`, `SM8350` / `lahaina`)
 
-This document describes how to build the baseline mainline Linux kernel, modules, device tree (`sm8350-xiaomi-venus.dtb`), initramfs, and Android `boot.img` + `vendor_boot.img` images from `omnipha_sm8350_defconfig`.
+This document describes how to build the baseline mainline Linux kernel, modules, device tree (`sm8350-xiaomi-venus.dtb`), initramfs, and Android `boot.img` + `vendor_boot.img` images from `omnipha_sm8350_defconfig`. For persistent Debian `userdata` rootfs packaging and OTA updates, see [`ROOTFS.md`](ROOTFS.md).
 
 > [!NOTE]
 > Use `./build-venus.sh --hybrid-dtb` (or pass `--stock-vendor-boot PATH --hybrid-dtb`) when building bootable `venus` images for hardware: Xiaomi SM8350 ABL selects `dtb#0` and merges `dtbo_b[31]` before handoff, so bootloader handoff requires a stock-derived hybrid DTB swapped in-place via [`tools/venus_hybrid_dtb.py`](../../tools/venus_hybrid_dtb.py). Hardware measurements are tracked in [`STATUS.md`](STATUS.md) and [`status-details.md`](status-details.md).

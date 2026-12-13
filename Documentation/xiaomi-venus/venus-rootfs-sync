@@ -1,0 +1,429 @@
+#!/bin/sh
+# SPDX-License-Identifier: BSD-3-Clause
+#
+# Idempotent rootfs helper, systemd unit, journald, timesyncd, watchdog, and
+# deck/keel/rudder session synchronizer for Xiaomi Mi 11 (M2011K2G, venus, SM8350).
+#
+# Usage (against staged/mounted rootfs during image build):
+#   venus-rootfs-sync --root /mnt/rootfs --src Documentation/xiaomi-venus
+# Usage (live on-device during OTA / standalone repair):
+#   venus-rootfs-sync --root / [--src /run/venus-ota-work/rootfs-sync]
+
+set -eu
+
+ROOT="/"
+SRC=""
+
+while [ "$#" -gt 0 ]; do
+	case "$1" in
+		--root)
+			ROOT="$2"
+			shift 2
+			;;
+		--src)
+			SRC="$2"
+			shift 2
+			;;
+		-h|--help)
+			echo "Usage: $(basename "$0") [--root DIR] [--src DIR]"
+			exit 0
+			;;
+		*)
+			echo "ERROR: unknown option: $1" >&2
+			exit 2
+			;;
+	esac
+done
+
+ROOT="${ROOT%/}"
+[ -n "${ROOT}" ] || ROOT=""
+
+install_if_present() {
+	src_dir="$1"
+	name="$2"
+	dst_dir="$3"
+	mode="${4:-0755}"
+	if [ -f "${src_dir}/${name}" ]; then
+		install -d -m 0755 "${dst_dir}"
+		if [ "$(realpath "${src_dir}/${name}")" != "$(realpath -m "${dst_dir}/${name}")" ]; then
+			install -m "${mode}" "${src_dir}/${name}" "${dst_dir}/${name}"
+		else
+			chmod "${mode}" "${dst_dir}/${name}"
+		fi
+	fi
+}
+
+if [ -n "${SRC}" ] && [ -d "${SRC}" ]; then
+	for sbin_helper in \
+		venus-kernel-update \
+		venus-ufs-verify \
+		venus-rootfs-sync; do
+		install_if_present "${SRC}" "${sbin_helper}" "${ROOT}/usr/local/sbin" 0755
+	done
+	repo_root="$(cd "${SRC}/../.." 2>/dev/null && pwd || true)"
+	if [ -n "${repo_root}" ] && [ -f "${repo_root}/tools/sm8350-reboot-fastboot" ]; then
+		install -d -m 0755 "${ROOT}/usr/local/sbin"
+		install -m 0755 "${repo_root}/tools/sm8350-reboot-fastboot" "${ROOT}/usr/local/sbin/venus-reboot-fastboot"
+	fi
+	if [ -n "${repo_root}" ] && [ -f "${repo_root}/Documentation/oneplus-lemonadep/gadget-setup.sh" ]; then
+		install -d -m 0755 "${ROOT}/usr/local/sbin"
+		install -m 0755 "${repo_root}/Documentation/oneplus-lemonadep/gadget-setup.sh" "${ROOT}/usr/local/sbin/gadget-setup.sh"
+	fi
+fi
+
+install -d -m 0755 \
+	"${ROOT}/usr/local/sbin" \
+	"${ROOT}/etc/default" \
+	"${ROOT}/etc/deck" \
+	"${ROOT}/etc/dconf/profile" \
+	"${ROOT}/etc/dconf/db/local.d" \
+	"${ROOT}/etc/NetworkManager/conf.d" \
+	"${ROOT}/etc/ssh/sshd_config.d" \
+	"${ROOT}/etc/systemd/journald.conf.d" \
+	"${ROOT}/etc/systemd/logind.conf.d" \
+	"${ROOT}/etc/systemd/network" \
+	"${ROOT}/etc/systemd/sleep.conf.d" \
+	"${ROOT}/etc/systemd/system.conf.d" \
+	"${ROOT}/etc/systemd/timesyncd.conf.d" \
+	"${ROOT}/etc/systemd/user.conf.d" \
+	"${ROOT}/var/lib/systemd/linger"
+
+cat > "${ROOT}/etc/default/gadget" <<'EOF'
+GADGET_NAME="venus"
+GADGET_SERIAL="venus-0001"
+GADGET_MANUFACTURER="Omnipha"
+GADGET_PRODUCT="Xiaomi Mi 11 (SM8350)"
+GADGET_UDC="a600000.usb"
+GADGET_IP="172.16.42.1/24"
+EOF
+chmod 0644 "${ROOT}/etc/default/gadget"
+
+cat > "${ROOT}/etc/systemd/network/10-usb0-gadget.link" <<'EOF'
+[Match]
+OriginalName=usb0
+
+[Link]
+NamePolicy=keep kernel
+EOF
+chmod 0644 "${ROOT}/etc/systemd/network/10-usb0-gadget.link"
+
+cat > "${ROOT}/etc/NetworkManager/conf.d/10-unmanaged-usb.conf" <<'EOF'
+[keyfile]
+unmanaged-devices=interface-name:usb*;interface-name:ncm*;interface-name:rndis*;interface-name:enx*
+EOF
+chmod 0644 "${ROOT}/etc/NetworkManager/conf.d/10-unmanaged-usb.conf"
+
+printf '[Manager]\nDefaultTimeoutStopSec=5s\n' > "${ROOT}/etc/systemd/system.conf.d/99-venus-timeout.conf"
+printf '[Manager]\nDefaultTimeoutStopSec=5s\n' > "${ROOT}/etc/systemd/user.conf.d/99-venus-timeout.conf"
+chmod 0644 "${ROOT}/etc/systemd/system.conf.d/99-venus-timeout.conf" \
+	"${ROOT}/etc/systemd/user.conf.d/99-venus-timeout.conf"
+
+# Configure keel display scale for Xiaomi Mi 11 1440x3200 panel (DSI-1 / simpledrm Unknown-1).
+cat > "${ROOT}/etc/deck/keel.ini" <<'EOF'
+[core]
+xwayland = false
+
+[output:DSI-1]
+scale = 3
+
+[output:Unknown-1]
+scale = 3
+EOF
+chmod 0644 "${ROOT}/etc/deck/keel.ini"
+
+cat > "${ROOT}/etc/default/locale" <<'EOF'
+LANG=C.UTF-8
+EOF
+chmod 0644 "${ROOT}/etc/default/locale"
+
+cat > "${ROOT}/etc/dconf/profile/user" <<'EOF'
+user-db:user
+system-db:local
+EOF
+chmod 0644 "${ROOT}/etc/dconf/profile/user"
+
+cat > "${ROOT}/etc/dconf/db/local.d/00-venus-unlocked" <<'EOF'
+[org/gnome/desktop/screensaver]
+lock-enabled=false
+lock-delay=uint32 0
+idle-activation-enabled=false
+
+[org/gnome/desktop/session]
+idle-delay=uint32 0
+
+[org/gnome/desktop/lockdown]
+disable-lock-screen=true
+
+[sm/puri/phosh/lockscreen]
+require-unlock=false
+
+[mobi/phosh/shell/lockscreen]
+require-unlock=false
+
+[org/gnome/desktop/a11y/applications]
+screen-keyboard-enabled=true
+
+[org/gnome/settings-daemon/plugins/power]
+idle-dim=false
+power-button-action='nothing'
+sleep-inactive-ac-type='nothing'
+sleep-inactive-ac-timeout=0
+sleep-inactive-battery-type='nothing'
+sleep-inactive-battery-timeout=0
+EOF
+chmod 0644 "${ROOT}/etc/dconf/db/local.d/00-venus-unlocked"
+
+cat > "${ROOT}/etc/systemd/logind.conf.d/10-venus-ignore-power.conf" <<'EOF'
+[Login]
+HandlePowerKey=ignore
+HandlePowerKeyLongPress=ignore
+HandleSuspendKey=ignore
+IdleAction=ignore
+EOF
+chmod 0644 "${ROOT}/etc/systemd/logind.conf.d/10-venus-ignore-power.conf"
+
+cat > "${ROOT}/etc/systemd/sleep.conf.d/10-venus-no-suspend.conf" <<'EOF'
+[Sleep]
+AllowSuspend=no
+AllowHibernation=no
+AllowSuspendThenHibernate=no
+AllowHybridSleep=no
+EOF
+chmod 0644 "${ROOT}/etc/systemd/sleep.conf.d/10-venus-no-suspend.conf"
+
+mkdir -p "${ROOT}/var/log/journal"
+cat > "${ROOT}/etc/systemd/journald.conf.d/99-venus-persistent.conf" <<'EOF'
+[Journal]
+Storage=persistent
+Compress=yes
+SystemMaxUse=128M
+EOF
+chmod 0644 "${ROOT}/etc/systemd/journald.conf.d/99-venus-persistent.conf"
+journal_gid="$(awk -F: '$1=="systemd-journal"{print $3; exit}' "${ROOT}/etc/group" 2>/dev/null || true)"
+if [ -n "${journal_gid}" ]; then
+	chown "0:${journal_gid}" "${ROOT}/var/log/journal"
+fi
+chmod 2755 "${ROOT}/var/log/journal"
+
+cat > "${ROOT}/etc/systemd/timesyncd.conf.d/99-venus.conf" <<'EOF'
+[Time]
+FallbackNTP=0.debian.pool.ntp.org 1.debian.pool.ntp.org 2.debian.pool.ntp.org 3.debian.pool.ntp.org
+EOF
+chmod 0644 "${ROOT}/etc/systemd/timesyncd.conf.d/99-venus.conf"
+
+cat > "${ROOT}/usr/local/sbin/venus-early-setup" <<'EOF'
+#!/bin/sh
+set -eu
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+mkdir -p /run/pstore /run/dbus /run/sshd /run/user/1000 /var/lib/tqftpserv
+chmod 0755 /run/sshd
+if id -u user >/dev/null 2>&1; then
+	chown 1000:1000 /run/user/1000
+fi
+
+if [ ! -s /etc/machine-id ] && command -v dbus-uuidgen >/dev/null 2>&1; then
+	dbus-uuidgen > /etc/machine-id 2>/dev/null || true
+fi
+
+# Expand ext4 on PARTLABEL=userdata to full partition capacity on first boot.
+if [ ! -f /var/lib/venus-userdata-resized ] && command -v resize2fs >/dev/null 2>&1; then
+	if [ -b /dev/disk/by-partlabel/userdata ]; then
+		resize2fs /dev/disk/by-partlabel/userdata >/run/resize2fs.log 2>&1 && \
+			touch /var/lib/venus-userdata-resized || true
+	fi
+fi
+
+# Ensure USB gadget is bound and usb0 stays up with 172.16.42.1/24.
+if [ -x /usr/local/sbin/gadget-setup.sh ]; then
+	/usr/local/sbin/gadget-setup.sh >/run/gadget-setup.log 2>&1 || true
+fi
+
+if [ -d /sys/class/net/usb0 ]; then
+	ip addr replace 172.16.42.1/24 dev usb0 2>/dev/null || true
+	ip link set usb0 up 2>/dev/null || true
+fi
+
+[ -w /sys/class/graphics/fb0/blank ] && echo 0 > /sys/class/graphics/fb0/blank 2>/dev/null || true
+
+if command -v depmod >/dev/null 2>&1 && [ -d "/lib/modules/$(uname -r)" ] && [ ! -f "/lib/modules/$(uname -r)/modules.dep" ]; then
+	depmod -a >/run/depmod.log 2>&1 || true
+fi
+
+echo "VENUS-ROOTFS-PID1-START" > /dev/kmsg 2>/dev/null || true
+EOF
+chmod 0755 "${ROOT}/usr/local/sbin/venus-early-setup"
+
+cat > "${ROOT}/usr/local/sbin/venus-watchdog" <<'EOF'
+#!/bin/sh
+set -u
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+timeout_s=600
+if [ -r /proc/cmdline ]; then
+	for arg in $(cat /proc/cmdline); do
+		case "$arg" in
+			venus_watchdog=*) timeout_s="${arg#venus_watchdog=}" ;;
+			fastboot_watchdog=*) timeout_s="${arg#fastboot_watchdog=}" ;;
+		esac
+	done
+fi
+
+case "$timeout_s" in
+	''|*[!0-9]*|0) exit 0 ;;
+esac
+
+sleep "$timeout_s"
+if [ -e /run/boot-ok ]; then
+	exit 0
+fi
+
+logger -t venus-watchdog "watchdog (${timeout_s}s) expired without /run/boot-ok; returning to fastboot" 2>/dev/null || true
+if [ -x /usr/local/sbin/venus-reboot-fastboot ]; then
+	exec /usr/local/sbin/venus-reboot-fastboot
+fi
+if [ -x /sbin/reboot-bootloader ]; then
+	exec /sbin/reboot-bootloader
+fi
+exit 1
+EOF
+chmod 0755 "${ROOT}/usr/local/sbin/venus-watchdog"
+
+cat > "${ROOT}/usr/local/sbin/venus-boot-ok" <<'EOF'
+#!/bin/sh
+set -eu
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+i=0
+while [ "$i" -lt 30 ]; do
+	if ip addr show dev usb0 2>/dev/null | grep -q '172\.16\.42\.1/' && \
+	   systemctl is-active --quiet ssh.service 2>/dev/null; then
+		touch /run/boot-ok
+		echo "venus-boot-ok: usb0 (172.16.42.1) and ssh.service verified; disarmed watchdog" > /dev/kmsg 2>/dev/null || true
+		exit 0
+	fi
+	sleep 1
+	i=$((i + 1))
+done
+
+echo "venus-boot-ok: usb0 or ssh.service not ready; leaving watchdog armed" > /dev/kmsg 2>/dev/null || true
+exit 1
+EOF
+chmod 0755 "${ROOT}/usr/local/sbin/venus-boot-ok"
+
+cat > "${ROOT}/etc/ssh/sshd_config.d/99-venus-ssh.conf" <<'EOF'
+ListenAddress 0.0.0.0
+PermitRootLogin prohibit-password
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+EOF
+chmod 0644 "${ROOT}/etc/ssh/sshd_config.d/99-venus-ssh.conf"
+
+if [ -d "${ROOT}/etc/systemd/system" ]; then
+	install -d -m 0755 \
+		"${ROOT}/etc/systemd/system/multi-user.target.wants" \
+		"${ROOT}/etc/systemd/system/graphical.target.wants" \
+		"${ROOT}/etc/systemd/system/sysinit.target.wants" \
+		"${ROOT}/etc/systemd/system/ssh.service.d" \
+		"${ROOT}/etc/systemd/system/deck.service.d"
+
+	ln -sf /dev/null "${ROOT}/etc/systemd/system/systemd-firstboot.service"
+	ln -sf /dev/null "${ROOT}/etc/systemd/system/serial-getty@ttyGS0.service"
+	ln -sf /dev/null "${ROOT}/etc/systemd/system/sleep.target"
+	ln -sf /dev/null "${ROOT}/etc/systemd/system/suspend.target"
+	ln -sf /dev/null "${ROOT}/etc/systemd/system/hibernate.target"
+	ln -sf /dev/null "${ROOT}/etc/systemd/system/hybrid-sleep.target"
+	rm -f "${ROOT}/etc/systemd/system/getty.target.wants/getty@tty1.service"
+
+	cat > "${ROOT}/etc/systemd/system/ssh.service.d/10-runtime-dir.conf" <<'EOF'
+[Service]
+ExecStartPre=/bin/mkdir -p -m 0755 /run/sshd
+EOF
+	chmod 0644 "${ROOT}/etc/systemd/system/ssh.service.d/10-runtime-dir.conf"
+
+	cat > "${ROOT}/etc/systemd/system/venus-early-setup.service" <<'EOF'
+[Unit]
+Description=Xiaomi Mi 11 (venus) early rootfs and USB gadget setup
+After=local-fs.target systemd-modules-load.service systemd-udev-trigger.service
+Before=NetworkManager.service deck.service ssh.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/venus-early-setup
+
+[Install]
+WantedBy=multi-user.target
+EOF
+	chmod 0644 "${ROOT}/etc/systemd/system/venus-early-setup.service"
+	ln -sf ../venus-early-setup.service \
+		"${ROOT}/etc/systemd/system/multi-user.target.wants/venus-early-setup.service"
+
+	cat > "${ROOT}/etc/systemd/system/venus-watchdog.service" <<'EOF'
+[Unit]
+Description=Xiaomi Mi 11 (venus) fastboot return watchdog until /run/boot-ok exists
+DefaultDependencies=no
+After=local-fs.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/venus-watchdog
+
+[Install]
+WantedBy=sysinit.target
+EOF
+	chmod 0644 "${ROOT}/etc/systemd/system/venus-watchdog.service"
+	ln -sf ../venus-watchdog.service \
+		"${ROOT}/etc/systemd/system/sysinit.target.wants/venus-watchdog.service"
+
+	cat > "${ROOT}/etc/systemd/system/venus-boot-ok.service" <<'EOF'
+[Unit]
+Description=Xiaomi Mi 11 (venus) verify usb0 + ssh before disarming watchdog
+After=venus-early-setup.service ssh.service
+Wants=venus-early-setup.service ssh.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/venus-boot-ok
+
+[Install]
+WantedBy=multi-user.target
+EOF
+	chmod 0644 "${ROOT}/etc/systemd/system/venus-boot-ok.service"
+	ln -sf ../venus-boot-ok.service \
+		"${ROOT}/etc/systemd/system/multi-user.target.wants/venus-boot-ok.service"
+
+	cat > "${ROOT}/etc/systemd/system/deck.service.d/10-venus-deps.conf" <<'EOF'
+[Unit]
+After=seatd.service venus-early-setup.service systemd-user-sessions.service
+Requires=user-runtime-dir@1000.service
+After=user-runtime-dir@1000.service
+
+[Service]
+Environment=WLR_RENDERER=pixman
+EOF
+	chmod 0644 "${ROOT}/etc/systemd/system/deck.service.d/10-venus-deps.conf"
+
+	if [ -f "${ROOT}/usr/lib/systemd/system/systemd-timesyncd.service" ]; then
+		ln -sf /usr/lib/systemd/system/systemd-timesyncd.service \
+			"${ROOT}/etc/systemd/system/sysinit.target.wants/systemd-timesyncd.service"
+	fi
+	if [ -f "${ROOT}/usr/lib/systemd/system/deck.service" ]; then
+		ln -sf /usr/lib/systemd/system/deck.service \
+			"${ROOT}/etc/systemd/system/graphical.target.wants/deck.service"
+	fi
+	if [ -f "${ROOT}/usr/lib/systemd/system/seatd.service" ]; then
+		ln -sf /usr/lib/systemd/system/seatd.service \
+			"${ROOT}/etc/systemd/system/multi-user.target.wants/seatd.service"
+	fi
+	if [ -f "${ROOT}/usr/lib/systemd/system/ssh.service" ]; then
+		ln -sf /usr/lib/systemd/system/ssh.service \
+			"${ROOT}/etc/systemd/system/multi-user.target.wants/ssh.service"
+	fi
+fi
+
+if [ -z "${ROOT}" ] && [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
+	systemctl daemon-reload >/dev/null 2>&1 || true
+fi
