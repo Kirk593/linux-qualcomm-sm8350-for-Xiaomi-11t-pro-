@@ -13,7 +13,7 @@
 
 ✅ works · 🟡 partial · ⚪ not measured · 🔴 blocked
 
-Measured on `M2011K2G` (`1` unit, `VMWARE006`), kernel `7.3.8-gd53cfe8a396f` (commit `d53cfe8a3`, `2026-12-13`) through `7.3.8-g2dcbfd4b1cae` (commit `2dcbfd4b1`, `2026-12-13`). Results do not transfer to other units or models.
+Measured on `M2011K2G` (`1` unit, `VMWARE006`), kernel `7.3.8-gd53cfe8a396f` (commit `d53cfe8a3`, `2026-12-13`) through `7.3.8-g75d66d1538fd` (commit `75d66d153`, `2026-12-13`). Results do not transfer to other units or models.
 
 ## 🧱 Core
 
@@ -28,7 +28,7 @@ Measured on `M2011K2G` (`1` unit, `VMWARE006`), kernel `7.3.8-gd53cfe8a396f` (co
 
 | | Area | State | Open |
 |---|---|---|---|
-| 🟡 | Display | Early `simpledrm` `1440×3200` boot log & `/ #` prompt visible ([photo](images/first-boot-display-2026-12-13.jpg), `2026-12-13`) | Framebuffer rotated; native `msm` DRM & backlight ([#64](https://github.com/omnipha/linux-qualcomm-sm8350/issues/64)) |
+| ✅ | Display, backlight | Native `msm` DPU/DSI (`card1-DSI-1`, `38_08_0a`, `1440×3200 @ 120 Hz` DSC 1.1, upright `keel`/`deck`, `0` SMMU/underrun errs) & `ae94000.dsi.0` DBV `0..2047` (`7.3.8-g75d66d1538fd`, `2026-12-13`) | `60 Hz` / `90 Hz` mode switching & panel power-off/suspend untested |
 | 🟡 | Keys | `pmic_pwrkey`, `pmic_resin`, `gpio-keys` registered (`7.3.8-gd53cfe8a396f`, `2026-12-13`) | Physical keypress events untested |
 | ⚪ | Touch | Not measured | ST FTS SPI ([issue #65](https://github.com/omnipha/linux-qualcomm-sm8350/issues/65)) |
 | ⚪ | GPU | Not measured | Adreno 660 & GMU ([issue #66](https://github.com/omnipha/linux-qualcomm-sm8350/issues/66)) |
