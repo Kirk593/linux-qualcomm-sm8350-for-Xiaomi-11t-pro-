@@ -57,7 +57,9 @@ if [ -n "${SRC}" ] && [ -d "${SRC}" ]; then
 	for sbin_helper in \
 		venus-kernel-update \
 		venus-ufs-verify \
-		venus-rootfs-sync; do
+		venus-rootfs-sync \
+		venus-remoteproc-init \
+		venus-adsp-usb-recover.sh; do
 		install_if_present "${SRC}" "${sbin_helper}" "${ROOT}/usr/local/sbin" 0755
 	done
 	repo_root="$(cd "${SRC}/../.." 2>/dev/null && pwd || true)"
@@ -77,6 +79,7 @@ install -d -m 0755 \
 	"${ROOT}/etc/deck" \
 	"${ROOT}/etc/dconf/profile" \
 	"${ROOT}/etc/dconf/db/local.d" \
+	"${ROOT}/etc/modprobe.d" \
 	"${ROOT}/etc/NetworkManager/conf.d" \
 	"${ROOT}/etc/ssh/sshd_config.d" \
 	"${ROOT}/etc/systemd/journald.conf.d" \
@@ -87,6 +90,13 @@ install -d -m 0755 \
 	"${ROOT}/etc/systemd/timesyncd.conf.d" \
 	"${ROOT}/etc/systemd/user.conf.d" \
 	"${ROOT}/var/lib/systemd/linger"
+
+cat > "${ROOT}/etc/modprobe.d/venus-remoteproc.conf" <<'EOF'
+# Prevent udev coldplug from auto-booting ADSP before USB gadget and SSH are up;
+# venus-remoteproc.service loads qcom_q6v5_pas and runs post-ADSP USB recovery (#67).
+blacklist qcom_q6v5_pas
+EOF
+chmod 0644 "${ROOT}/etc/modprobe.d/venus-remoteproc.conf"
 
 cat > "${ROOT}/etc/default/gadget" <<'EOF'
 GADGET_NAME="venus"
@@ -216,10 +226,24 @@ cat > "${ROOT}/usr/local/sbin/venus-early-setup" <<'EOF'
 set -eu
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
-mkdir -p /run/pstore /run/dbus /run/sshd /run/user/1000 /var/lib/tqftpserv
+mkdir -p /run/pstore /run/dbus /run/sshd /run/user/1000 /var/lib/tqftpserv \
+	/mnt/modem /lib/firmware/qcom/sm8350
 chmod 0755 /run/sshd
 if id -u user >/dev/null 2>&1; then
 	chown 1000:1000 /run/user/1000
+fi
+
+# Stage ADSP firmware + PD-mapper JSON maps from read-only modem_b if absent.
+if [ ! -s /lib/firmware/qcom/sm8350/adsp.mdt ] && [ -b /dev/disk/by-partlabel/modem_b ]; then
+	if mount -o ro /dev/disk/by-partlabel/modem_b /mnt/modem >/dev/null 2>&1; then
+		if [ -d /mnt/modem/image ]; then
+			for pat in "adsp.*" "adspr.jsn" "adspua.jsn"; do
+				cp /mnt/modem/image/${pat} /lib/firmware/qcom/sm8350/ 2>/dev/null || true
+			done
+			chmod 0644 /lib/firmware/qcom/sm8350/* 2>/dev/null || true
+		fi
+		umount /mnt/modem >/dev/null 2>&1 || true
+	fi
 fi
 
 if [ ! -s /etc/machine-id ] && command -v dbus-uuidgen >/dev/null 2>&1; then
@@ -380,7 +404,7 @@ EOF
 	cat > "${ROOT}/etc/systemd/system/venus-boot-ok.service" <<'EOF'
 [Unit]
 Description=Xiaomi Mi 11 (venus) verify usb0 + ssh before disarming watchdog
-After=venus-early-setup.service ssh.service
+After=venus-early-setup.service ssh.service venus-remoteproc.service
 Wants=venus-early-setup.service ssh.service
 
 [Service]
@@ -394,6 +418,25 @@ EOF
 	chmod 0644 "${ROOT}/etc/systemd/system/venus-boot-ok.service"
 	ln -sf ../venus-boot-ok.service \
 		"${ROOT}/etc/systemd/system/multi-user.target.wants/venus-boot-ok.service"
+
+	cat > "${ROOT}/etc/systemd/system/venus-remoteproc.service" <<'EOF'
+[Unit]
+Description=Xiaomi Mi 11 (venus) Qualcomm ADSP, PMIC GLINK, UCSI, and post-ADSP USB recovery
+After=venus-early-setup.service ssh.service
+Before=venus-boot-ok.service
+ConditionPathExists=/usr/local/sbin/venus-remoteproc-init
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/venus-remoteproc-init
+
+[Install]
+WantedBy=multi-user.target
+EOF
+	chmod 0644 "${ROOT}/etc/systemd/system/venus-remoteproc.service"
+	ln -sf ../venus-remoteproc.service \
+		"${ROOT}/etc/systemd/system/multi-user.target.wants/venus-remoteproc.service"
 
 	cat > "${ROOT}/etc/systemd/system/deck.service.d/10-venus-deps.conf" <<'EOF'
 [Unit]

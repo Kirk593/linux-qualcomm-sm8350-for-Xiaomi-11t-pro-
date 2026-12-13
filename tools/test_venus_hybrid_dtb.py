@@ -134,6 +134,29 @@ class VenusHybridDtbTest(unittest.TestCase):
         self.assertIn('gpio = <0x90 12 0>;', _node_text(dts, "/display-panel-avdd-regulator"))
         self.assertIn('gpio = <0x90 83 0>;', _node_text(dts, "/display-panel-vddd-regulator"))
 
+        # Verify mainline QMP USB3 PHY, DWC3 DRD/OTG + SuperSpeed, GPI DMA, i2c13 + fsa4480, pmic-glink, AOSS QMP, and ADSP.
+        self.assertIn('status = "disabled";', _node_text(dts, "/soc/qcom,lpass@17300000"))
+        self.assertIn('status = "disabled";', _node_text(dts, "/soc/qcom,gpi-dma@a00000"))
+        self.assertIn('status = "disabled";', _node_text(dts, "/soc/qcom,qupv3_1_geni_se@ac0000"))
+        self.assertIn('compatible = "qcom,sm8350-aoss-qmp", "qcom,aoss-qmp";', _node_text(dts, "/soc/qcom,qmp-aop@c300000"))
+        self.assertIn('compatible = "qcom,sm8350-pmic-glink", "qcom,pmic-glink";', _node_text(dts, "/soc/qcom,pmic_glink"))
+        self.assertIn('compatible = "usb-c-connector";', _node_text(dts, "/soc/qcom,pmic_glink"))
+        qmp_blk = _node_text(dts, "/soc/phy-ml@88e8000")
+        self.assertIn('compatible = "qcom,sm8350-qmp-usb3-dp-phy";', qmp_blk)
+        self.assertIn("#phy-cells = <0x01>;", qmp_blk)
+        usb_blk = _node_text(dts, "/soc/usb-ml@a6f8800")
+        self.assertIn('compatible = "qcom,sm8350-dwc3", "qcom,dwc3";', usb_blk)
+        self.assertIn('dr_mode = "otg";', usb_blk)
+        self.assertIn("usb-role-switch;", usb_blk)
+        self.assertIn('maximum-speed = "super-speed";', usb_blk)
+        self.assertIn('compatible = "qcom,sm8350-gpi-dma", "qcom,sm6350-gpi-dma";', _node_text(dts, "/soc/dma-controller-ml@a00000"))
+        i2c13_blk = _node_text(dts, "/soc/geniqup-ml@ac0000/i2c-ml@a94000")
+        self.assertIn('compatible = "qcom,geni-i2c";', i2c13_blk)
+        self.assertIn('compatible = "fcs,fsa4480";', i2c13_blk)
+        adsp_blk = _node_text(dts, "/soc/remoteproc-ml@3000000")
+        self.assertIn('compatible = "qcom,sm8350-adsp-pas";', adsp_blk)
+        self.assertIn('firmware-name = "qcom/sm8350/adsp.mdt";', adsp_blk)
+
         with tempfile.TemporaryDirectory() as td:
             dts_p = os.path.join(td, "hybrid.dts")
             dtb_p = os.path.join(td, "hybrid.dtb")
@@ -166,8 +189,15 @@ class VenusHybridDtbTest(unittest.TestCase):
                 self.assertIn('status = "disabled";', _node_text(merged_dts, "/soc/display_panel_vddd"))
                 self.assertIn('status = "disabled";', _node_text(merged_dts, "/soc/qcom,dsi-display-primary"))
                 self.assertIn('status = "disabled";', _node_text(merged_dts, "/soc/qcom,sde_rscc@af20000"))
+                self.assertIn('status = "disabled";', _node_text(merged_dts, "/soc/qcom,lpass@17300000"))
+                self.assertNotIn("compatible =", _node_text(merged_dts, "/soc/i2c@a94000").split("pm8008j@d")[0])
                 self.assertIn('compatible = "xiaomi,venus-38-08-0a";', _node_text(merged_dts, "/soc/display-subsystem-ml@ae00000"))
                 self.assertIn('compatible = "qcom,adreno-660.1"', _node_text(merged_dts, "/soc/gpu@3d00000"))
+                self.assertIn('compatible = "qcom,sm8350-qmp-usb3-dp-phy";', _node_text(merged_dts, "/soc/phy-ml@88e8000"))
+                self.assertIn('dr_mode = "otg";', _node_text(merged_dts, "/soc/usb-ml@a6f8800"))
+                self.assertIn('compatible = "fcs,fsa4480";', _node_text(merged_dts, "/soc/geniqup-ml@ac0000/i2c-ml@a94000"))
+                self.assertIn('compatible = "qcom,sm8350-pmic-glink", "qcom,pmic-glink";', _node_text(merged_dts, "/soc/qcom,pmic_glink"))
+                self.assertIn('compatible = "qcom,sm8350-adsp-pas";', _node_text(merged_dts, "/soc/remoteproc-ml@3000000"))
 
 
 if __name__ == "__main__":
