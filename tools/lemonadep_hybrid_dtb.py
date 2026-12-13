@@ -3053,8 +3053,12 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
         lambda b: set_prop(b, "serial1", '\t\tserial1 = "/soc/geniqup-ml@8c0000/serial@890000";'),
     )
 
-    # 10. Add clean mainline PMK8350 ADC7 node under /soc/qcom,spmi@c440000/qcom,pmk8350@0
-    #     (stock DTBO's vadc@3100 carries conflicting pinconf bias flags so fails pinctrl).
+    # 10. Add clean mainline PMK8350 ADC7 node and PMIC temp-alarm nodes under
+    #     /soc/qcom,spmi@c440000, and pre-disable the conflicting stock DTBO
+    #     vadc@3100 (dual pinconf bias flags / disallowed PM8350B GPIO2 write /
+    #     invalid <32 100> pre-scaling) and stock qcom,temp-alarm@a00 nodes
+    #     (which lack status in dtbo_b[0], so fdt_overlay_apply preserves
+    #     status = "disabled" when merging).
     pmk8350_adc_ml = """
 \t\t\tqcom,pmk8350@0 {
 \t\t\t\tcompatible = "qcom,spmi-pmic";
@@ -3080,6 +3084,10 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t\t\t\t\tlinux,code = <115>;
 \t\t\t\t\t\tstatus = "okay";
 \t\t\t\t\t};
+\t\t\t\t};
+
+\t\t\t\tvadc@3100 {
+\t\t\t\t\tstatus = "disabled";
 \t\t\t\t};
 
 \t\t\t\tadc-ml@3100 {
@@ -3144,6 +3152,18 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t\t\t\t\tlabel = "pm8350b_vbat_sns";
 \t\t\t\t\t\tqcom,pre-scaling = <1 3>;
 \t\t\t\t\t};
+
+\t\t\t\t\tchannel@403 {
+\t\t\t\t\t\treg = <0x403>;
+\t\t\t\t\t\tlabel = "pmr735a_die_temp";
+\t\t\t\t\t\tqcom,pre-scaling = <1 1>;
+\t\t\t\t\t};
+
+\t\t\t\t\tchannel@503 {
+\t\t\t\t\t\treg = <0x503>;
+\t\t\t\t\t\tlabel = "pmr735b_die_temp";
+\t\t\t\t\t\tqcom,pre-scaling = <1 1>;
+\t\t\t\t\t};
 \t\t\t\t};
 \t\t\t};
 
@@ -3152,6 +3172,10 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t\t\treg = <0x01 0x00>;
 \t\t\t\t#address-cells = <0x01>;
 \t\t\t\t#size-cells = <0x00>;
+
+\t\t\t\tqcom,temp-alarm@a00 {
+\t\t\t\t\tstatus = "disabled";
+\t\t\t\t};
 
 \t\t\t\ttemp-alarm-ml@a00 {
 \t\t\t\t\tcompatible = "qcom,spmi-temp-alarm";
@@ -3169,6 +3193,18 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t\t\treg = <0x02 0x00>;
 \t\t\t\t#address-cells = <0x01>;
 \t\t\t\t#size-cells = <0x00>;
+
+\t\t\t\tqcom,temp-alarm@a00 {
+\t\t\t\t\tstatus = "disabled";
+\t\t\t\t};
+
+\t\t\t\ttemp-alarm-ml@a00 {
+\t\t\t\t\tcompatible = "qcom,spmi-temp-alarm";
+\t\t\t\t\treg = <0xa00>;
+\t\t\t\t\tinterrupts = <0x02 0x0a 0x00 0x03>;
+\t\t\t\t\t#thermal-sensor-cells = <0x00>;
+\t\t\t\t\tphandle = <0x75a>;
+\t\t\t\t};
 
 \t\t\t\tgpio-ml@8800 {
 \t\t\t\t\tcompatible = "qcom,pm8350c-gpio", "qcom,spmi-gpio";
@@ -3188,6 +3224,10 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t\t\t#address-cells = <0x01>;
 \t\t\t\t#size-cells = <0x00>;
 
+\t\t\t\tqcom,temp-alarm@a00 {
+\t\t\t\t\tstatus = "disabled";
+\t\t\t\t};
+
 \t\t\t\ttemp-alarm-ml@a00 {
 \t\t\t\t\tcompatible = "qcom,spmi-temp-alarm";
 \t\t\t\t\treg = <0xa00>;
@@ -3196,6 +3236,48 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t\t\t\tio-channels = <0x757 0x303>;
 \t\t\t\t\tio-channel-names = "thermal";
 \t\t\t\t\tphandle = <0x759>;
+\t\t\t\t};
+\t\t\t};
+
+\t\t\tqcom,pmr735a@4 {
+\t\t\t\tcompatible = "qcom,spmi-pmic";
+\t\t\t\treg = <0x04 0x00>;
+\t\t\t\t#address-cells = <0x01>;
+\t\t\t\t#size-cells = <0x00>;
+
+\t\t\t\tqcom,temp-alarm@a00 {
+\t\t\t\t\tstatus = "disabled";
+\t\t\t\t};
+
+\t\t\t\ttemp-alarm-ml@a00 {
+\t\t\t\t\tcompatible = "qcom,spmi-temp-alarm";
+\t\t\t\t\treg = <0xa00>;
+\t\t\t\t\tinterrupts = <0x04 0x0a 0x00 0x03>;
+\t\t\t\t\t#thermal-sensor-cells = <0x00>;
+\t\t\t\t\tio-channels = <0x757 0x403>;
+\t\t\t\t\tio-channel-names = "thermal";
+\t\t\t\t\tphandle = <0x75b>;
+\t\t\t\t};
+\t\t\t};
+
+\t\t\tqcom,pmr735b@5 {
+\t\t\t\tcompatible = "qcom,spmi-pmic";
+\t\t\t\treg = <0x05 0x00>;
+\t\t\t\t#address-cells = <0x01>;
+\t\t\t\t#size-cells = <0x00>;
+
+\t\t\t\tqcom,temp-alarm@a00 {
+\t\t\t\t\tstatus = "disabled";
+\t\t\t\t};
+
+\t\t\t\ttemp-alarm-ml@a00 {
+\t\t\t\t\tcompatible = "qcom,spmi-temp-alarm";
+\t\t\t\t\treg = <0xa00>;
+\t\t\t\t\tinterrupts = <0x05 0x0a 0x00 0x03>;
+\t\t\t\t\t#thermal-sensor-cells = <0x00>;
+\t\t\t\t\tio-channels = <0x757 0x503>;
+\t\t\t\t\tio-channel-names = "thermal";
+\t\t\t\t\tphandle = <0x75c>;
 \t\t\t\t};
 \t\t\t};
 """
@@ -3293,8 +3375,29 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
     ]:
         _add_simple_tz(name, f"0x42 {ch}")
 
+    def _add_pmic_alarm_tz(name: str, sensor_ph: int) -> None:
+        tz_lines.append(f"""\t\t{name} {{
+\t\t\tpolling-delay-passive = <100>;
+\t\t\tthermal-sensors = <{hex(sensor_ph)}>;
+\t\t\ttrips {{
+\t\t\t\ttrip0 {{
+\t\t\t\t\ttemperature = <95000>;
+\t\t\t\t\thysteresis = <0>;
+\t\t\t\t\ttype = "passive";
+\t\t\t\t}};
+\t\t\t\ttrip-crit {{
+\t\t\t\t\ttemperature = <115000>;
+\t\t\t\t\thysteresis = <0>;
+\t\t\t\t\ttype = "critical";
+\t\t\t\t}};
+\t\t\t}};
+\t\t}};""")
+
     _add_simple_tz("pm8350-thermal", "0x758", 115000)
     _add_simple_tz("pm8350b-thermal", "0x759", 115000)
+    _add_pmic_alarm_tz("pm8350c-thermal", 0x75a)
+    _add_pmic_alarm_tz("pmr735a-thermal", 0x75b)
+    _add_pmic_alarm_tz("pmr735b-thermal", 0x75c)
     tz_lines.append("\t};\n\n")
     dts = insert_before_node(dts, "/soc", "\n".join(tz_lines))
 

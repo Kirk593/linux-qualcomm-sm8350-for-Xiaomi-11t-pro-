@@ -1,0 +1,474 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-3-Clause
+"""Unit and overlay-merge tests for tools/lemonadep_hybrid_dtb.py (#56)."""
+
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+TOOLS_DIR = os.path.dirname(os.path.realpath(__file__))
+if TOOLS_DIR not in sys.path:
+    sys.path.insert(0, TOOLS_DIR)
+
+import lemonadep_hybrid_dtb as hybrid  # noqa: E402
+
+STOCK_VENDOR_BOOT_SLOT_B = "/var/lib/lemonadep-stock/vendor_boot_slot_b.img"
+STOCK_DTB0_SLOT_SIZE = 476689
+
+SYNTHETIC_STOCK_DTS = """/dts-v1/;
+
+/ {
+\t#address-cells = <2>;
+\t#size-cells = <2>;
+
+\tchosen {
+\t};
+
+\treserved-memory {
+\t\t#address-cells = <2>;
+\t\t#size-cells = <2>;
+\t\tranges;
+
+\t\tsplash_region {
+\t\t\treg = <0x0 0xe4d00000 0x0 0x2300000>;
+\t\t};
+\t};
+
+\tcpus {
+\t\tCPU0: cpu@0 {
+\t\t\tqcom,freq-domain = <0x04 0x00 0x04>;
+\t\t\tphandle = <0x10>;
+\t\t};
+\t\tcpu1: cpu@100 {
+\t\t\tqcom,freq-domain = <0x04 0x00 0x04>;
+\t\t\tphandle = <0x11>;
+\t\t};
+\t\tcpu2: cpu@200 {
+\t\t\tqcom,freq-domain = <0x04 0x00 0x04>;
+\t\t\tphandle = <0x12>;
+\t\t};
+\t\tcpu3: cpu@300 {
+\t\t\tqcom,freq-domain = <0x04 0x00 0x04>;
+\t\t\tphandle = <0x13>;
+\t\t};
+\t\tcpu4: cpu@400 {
+\t\t\tqcom,freq-domain = <0x04 0x01 0x04>;
+\t\t\tphandle = <0x14>;
+\t\t};
+\t\tcpu5: cpu@500 {
+\t\t\tqcom,freq-domain = <0x04 0x01 0x04>;
+\t\t\tphandle = <0x15>;
+\t\t};
+\t\tcpu6: cpu@600 {
+\t\t\tqcom,freq-domain = <0x04 0x01 0x04>;
+\t\t\tphandle = <0x16>;
+\t\t};
+\t\tcpu7: cpu@700 {
+\t\t\tqcom,freq-domain = <0x04 0x02 0x04>;
+\t\t\tphandle = <0x17>;
+\t\t};
+\t};
+
+\tfirmware {
+\t\tscm {
+\t\t\tcompatible = "qcom,scm";
+\t\t};
+\t};
+
+\taliases {
+\t\tserial0 = "/soc/serial@99c000";
+\t};
+
+\tsoc {
+\t\t#address-cells = <1>;
+\t\t#size-cells = <1>;
+
+\t\tqcom,cpufreq-hw {
+\t\t\t#freq-domain-cells = <2>;
+\t\t\tphandle = <0x04>;
+\t\t};
+
+\t\ttsens@c222000 {
+\t\t\tphandle = <0x4a>;
+\t\t};
+
+\t\ttsens@c223000 {
+\t\t\tphandle = <0x42>;
+\t\t};
+
+\t\tinterrupt-controller@b220000 {
+\t\t\tcompatible = "qcom,pdc";
+\t\t\tphandle = <0x2a>;
+\t\t};
+
+\t\tpinctrl@f000000 {
+\t\t\tcompatible = "qcom,lahaina-pinctrl";
+\t\t\tphandle = <0x93>;
+\t\t};
+
+\t\tspmi_bus: qcom,spmi@c440000 {
+\t\t\tcompatible = "qcom,spmi-pmic-arb";
+\t\t\t#address-cells = <2>;
+\t\t\t#size-cells = <0>;
+\t\t\tphandle = <0x2a2>;
+\t\t};
+
+\t\tapps-smmu@15000000 {
+\t\t\tcompatible = "arm,smmu-v2";
+\t\t};
+
+\t\tqcom,gcc@100000 {
+\t\t\tphandle = <0x31>;
+\t\t};
+
+\t\tqcom,dispcc@af00000 {
+\t\t\tphandle = <0x32>;
+\t\t};
+
+\t\tqcom,gpucc@3d90000 {
+\t\t\tphandle = <0x35>;
+\t\t};
+
+\t\tqcom,camcc@ad00000 {
+\t\t\tphandle = <0x36>;
+\t\t};
+
+\t\trefgen-regulator@88e7000 {
+\t\t\tcompatible = "qcom,refgen";
+\t\t};
+
+\t\tinterconnect@1500000 {
+\t\t\tcompatible = "qcom,interconnect";
+\t\t};
+
+\t\tinterconnect@1580000 {
+\t\t\tcompatible = "qcom,interconnect";
+\t\t};
+
+\t\tinterconnect@1680000 {
+\t\t\tcompatible = "qcom,interconnect";
+\t\t};
+
+\t\tinterconnect@1700000 {
+\t\t\tcompatible = "qcom,interconnect";
+\t\t};
+
+\t\tinterconnect@1740000 {
+\t\t\tcompatible = "qcom,interconnect";
+\t\t};
+
+\t\tinterconnect@90e0000 {
+\t\t\tcompatible = "qcom,interconnect";
+\t\t};
+
+\t\tinterconnect@9100000 {
+\t\t\tcompatible = "qcom,interconnect";
+\t\t};
+
+\t\tqcom,qmp-aop@c300000 {
+\t\t\tcompatible = "qcom,aoss-qmp";
+\t\t};
+
+\t\trsc@18200000 {
+\t\t\tphandle = <0x50>;
+\t\t};
+
+\t\ti2c@a94000 {
+\t\t\tcompatible = "qcom,i2c-geni";
+\t\t};
+
+\t\tqcom,cci0 {
+\t\t\tcompatible = "qcom,cci";
+\t\t};
+
+\t\tqcom,cci1 {
+\t\t\tcompatible = "qcom,cci";
+\t\t};
+
+\t\trsc@af20000 {
+\t\t\tstatus = "okay";
+\t\t};
+
+\t\tqcom,pmic_glink_log {
+\t\t\tstatus = "okay";
+\t\t};
+
+\t\tqcom,pmic_glink {
+\t\t\tstatus = "okay";
+\t\t};
+
+\t\tkgsl-smmu@3da0000 {
+\t\t\tphandle = <0xf0>;
+\t\t};
+
+\t\tqcom,kgsl-3d0@3d00000 {
+\t\t\tstatus = "okay";
+\t\t};
+
+\t\tqcom,mdss_mdp@ae00000 {
+\t\t\tstatus = "okay";
+\t\t};
+
+\t\tufshc@1d84000 {
+\t\t\tstatus = "okay";
+\t\t};
+
+\t\tssusb@a600000 {
+\t\t\tstatus = "okay";
+\t\t};
+
+\t\tqcom,qupv3_0_geni_se@9c0000 {
+\t\t\tstatus = "okay";
+\t\t};
+
+\t\tqcom,qupv3_1_geni_se@ac0000 {
+\t\t\tstatus = "okay";
+\t\t};
+
+\t\tqcom,qupv3_2_geni_se@8c0000 {
+\t\t\tstatus = "okay";
+\t\t};
+
+\t\tqcom,pcie@1c00000 {
+\t\t\tstatus = "okay";
+\t\t};
+
+\t\tqcom,cnss-qca6490@b0000000 {
+\t\t\tstatus = "okay";
+\t\t};
+
+\t\tbt_qca6490 {
+\t\t\tstatus = "okay";
+\t\t};
+
+\t\tqcom,lpass@17300000 {
+\t\t\tstatus = "okay";
+\t\t};
+
+\t\tqcom,mss@8a800000 {
+\t\t\tstatus = "okay";
+\t\t};
+
+\t\tqcom,ipa@1e00000 {
+\t\t\tstatus = "okay";
+\t\t};
+
+\t\tqcom,ssc@5c00000 {
+\t\t\tstatus = "okay";
+\t\t};
+\t};
+};
+"""
+
+SYNTHETIC_DTBO_DTS = """/dts-v1/;
+/plugin/;
+
+&spmi_bus {
+\tqcom,pmk8350@0 {
+\t\tcompatible = "qcom,spmi-pmic";
+\t\treg = <0x00 0x00>;
+\t\t#address-cells = <1>;
+\t\t#size-cells = <0>;
+
+\t\tpmk8350_vadc: vadc@3100 {
+\t\t\tcompatible = "qcom,spmi-adc7";
+\t\t\treg = <0x3100>;
+\t\t\t#address-cells = <1>;
+\t\t\t#size-cells = <0>;
+\t\t\tinterrupts = <0x00 0x31 0x00 0x01>;
+\t\t\t#io-channel-cells = <1>;
+
+\t\t\tsmb139x_1_iin_smb {
+\t\t\t\treg = <0xb19>;
+\t\t\t\tlabel = "smb139x_1_iin_smb";
+\t\t\t\tqcom,pre-scaling = <32 100>;
+\t\t\t};
+\t\t};
+\t};
+
+\tqcom,pm8350@1 {
+\t\tcompatible = "qcom,spmi-pmic";
+\t\treg = <0x01 0x00>;
+\t\t#address-cells = <1>;
+\t\t#size-cells = <0>;
+
+\t\tqcom,temp-alarm@a00 {
+\t\t\tcompatible = "qcom,spmi-temp-alarm";
+\t\t\treg = <0xa00>;
+\t\t\tinterrupts = <0x01 0x0a 0x00 0x03>;
+\t\t\t#thermal-sensor-cells = <0>;
+\t\t\tio-channels = <&pmk8350_vadc 0x103>;
+\t\t\tio-channel-names = "thermal";
+\t\t};
+\t};
+
+\tqcom,pm8350c@2 {
+\t\tcompatible = "qcom,spmi-pmic";
+\t\treg = <0x02 0x00>;
+\t\t#address-cells = <1>;
+\t\t#size-cells = <0>;
+
+\t\tqcom,temp-alarm@a00 {
+\t\t\tcompatible = "qcom,spmi-temp-alarm";
+\t\t\treg = <0xa00>;
+\t\t\tinterrupts = <0x02 0x0a 0x00 0x03>;
+\t\t\t#thermal-sensor-cells = <0>;
+\t\t};
+\t};
+
+\tqcom,pm8350b@3 {
+\t\tcompatible = "qcom,spmi-pmic";
+\t\treg = <0x03 0x00>;
+\t\t#address-cells = <1>;
+\t\t#size-cells = <0>;
+
+\t\tqcom,temp-alarm@a00 {
+\t\t\tcompatible = "qcom,spmi-temp-alarm";
+\t\t\treg = <0xa00>;
+\t\t\tinterrupts = <0x03 0x0a 0x00 0x03>;
+\t\t\t#thermal-sensor-cells = <0>;
+\t\t\tio-channels = <&pmk8350_vadc 0x303>;
+\t\t\tio-channel-names = "thermal";
+\t\t};
+\t};
+
+\tqcom,pmr735a@4 {
+\t\tcompatible = "qcom,spmi-pmic";
+\t\treg = <0x04 0x00>;
+\t\t#address-cells = <1>;
+\t\t#size-cells = <0>;
+
+\t\tqcom,temp-alarm@a00 {
+\t\t\tcompatible = "qcom,spmi-temp-alarm";
+\t\t\treg = <0xa00>;
+\t\t\tinterrupts = <0x04 0x0a 0x00 0x03>;
+\t\t\t#thermal-sensor-cells = <0>;
+\t\t\tio-channels = <&pmk8350_vadc 0x403>;
+\t\t\tio-channel-names = "thermal";
+\t\t};
+\t};
+
+\tqcom,pmr735b@5 {
+\t\tcompatible = "qcom,spmi-pmic";
+\t\treg = <0x05 0x00>;
+\t\t#address-cells = <1>;
+\t\t#size-cells = <0>;
+
+\t\tqcom,temp-alarm@a00 {
+\t\t\tcompatible = "qcom,spmi-temp-alarm";
+\t\t\treg = <0xa00>;
+\t\t\tinterrupts = <0x05 0x0a 0x00 0x03>;
+\t\t\t#thermal-sensor-cells = <0>;
+\t\t\tio-channels = <&pmk8350_vadc 0x503>;
+\t\t\tio-channel-names = "thermal";
+\t\t};
+\t};
+};
+"""
+
+
+def _node_text(dts: str, path: str) -> str:
+    s, e = hybrid.find_node_span(dts, path)
+    return dts[s:e]
+
+
+@unittest.skipUnless(shutil.which("dtc") and shutil.which("fdtoverlay"), "dtc and fdtoverlay required")
+class LemonadepHybridDtbTest(unittest.TestCase):
+    def test_pmic_adc_and_temp_alarm_overlay_merge(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            stock_dts_p = os.path.join(td, "stock.dts")
+            stock_dtb_p = os.path.join(td, "stock.dtb")
+            with open(stock_dts_p, "w", encoding="utf-8") as f:
+                f.write(SYNTHETIC_STOCK_DTS)
+            subprocess.check_call(["dtc", "-q", "-@", "-I", "dts", "-O", "dtb", "-o", stock_dtb_p, stock_dts_p])
+
+            with open(stock_dtb_p, "rb") as f:
+                hybrid_dts = hybrid.build_hybrid_dts(f.read(), hybrid.DEFAULT_BOOTARGS)
+
+            # Verify no duplicate phandles exist in generated hybrid DTS.
+            phs = [int(m, 16) for m in re.findall(r"phandle = <(0x[0-9a-fA-F]+)>", hybrid_dts)]
+            self.assertEqual(len(phs), len(set(phs)), "duplicate phandle in generated hybrid DTS")
+
+            hybrid_dts_p = os.path.join(td, "hybrid.dts")
+            hybrid_dtb_p = os.path.join(td, "hybrid.dtb")
+            dtbo_dts_p = os.path.join(td, "dtbo.dts")
+            dtbo_dtb_p = os.path.join(td, "dtbo.dtbo")
+            merged_dtb_p = os.path.join(td, "merged.dtb")
+
+            with open(hybrid_dts_p, "w", encoding="utf-8") as f:
+                f.write(hybrid_dts)
+            with open(dtbo_dts_p, "w", encoding="utf-8") as f:
+                f.write(SYNTHETIC_DTBO_DTS)
+            subprocess.check_call(["dtc", "-q", "-@", "-I", "dts", "-O", "dtb", "-o", hybrid_dtb_p, hybrid_dts_p])
+            subprocess.check_call(["dtc", "-q", "-@", "-I", "dts", "-O", "dtb", "-o", dtbo_dtb_p, dtbo_dts_p])
+            subprocess.check_call(["fdtoverlay", "-i", hybrid_dtb_p, "-o", merged_dtb_p, dtbo_dtb_p])
+
+            merged_dts = subprocess.check_output(
+                ["dtc", "-q", "-I", "dtb", "-O", "dts", merged_dtb_p]
+            ).decode("utf-8")
+
+            # Conflicting stock DTBO nodes must stay disabled after overlay merge.
+            disabled_paths = [
+                "/soc/qcom,spmi@c440000/qcom,pmk8350@0/vadc@3100",
+                "/soc/qcom,spmi@c440000/qcom,pm8350@1/qcom,temp-alarm@a00",
+                "/soc/qcom,spmi@c440000/qcom,pm8350c@2/qcom,temp-alarm@a00",
+                "/soc/qcom,spmi@c440000/qcom,pm8350b@3/qcom,temp-alarm@a00",
+                "/soc/qcom,spmi@c440000/qcom,pmr735a@4/qcom,temp-alarm@a00",
+                "/soc/qcom,spmi@c440000/qcom,pmr735b@5/qcom,temp-alarm@a00",
+            ]
+            for p in disabled_paths:
+                blk = _node_text(merged_dts, p)
+                self.assertIn('status = "disabled";', blk, f"{p} should stay disabled after overlay")
+
+            # Mainline ADC7 node and all 5 PMIC temp-alarm-ml@a00 nodes must be present and active.
+            adc_blk = _node_text(merged_dts, "/soc/qcom,spmi@c440000/qcom,pmk8350@0/adc-ml@3100")
+            self.assertNotIn('status = "disabled"', adc_blk)
+            for ch in ("channel@103", "channel@303", "channel@403", "channel@503"):
+                self.assertIn(ch, adc_blk)
+
+            for pmic, expected_io in [
+                ("qcom,pm8350@1", "<0x757 0x103>"),
+                ("qcom,pm8350c@2", None),
+                ("qcom,pm8350b@3", "<0x757 0x303>"),
+                ("qcom,pmr735a@4", "<0x757 0x403>"),
+                ("qcom,pmr735b@5", "<0x757 0x503>"),
+            ]:
+                blk = _node_text(merged_dts, f"/soc/qcom,spmi@c440000/{pmic}/temp-alarm-ml@a00")
+                self.assertNotIn('status = "disabled"', blk)
+                if expected_io is not None:
+                    self.assertIn(f"io-channels = {expected_io};", blk)
+                else:
+                    self.assertNotIn("io-channels", blk)
+
+            for tz, sensor_ph in [
+                ("pm8350-thermal", "0x758"),
+                ("pm8350c-thermal", "0x75a"),
+                ("pm8350b-thermal", "0x759"),
+                ("pmr735a-thermal", "0x75b"),
+                ("pmr735b-thermal", "0x75c"),
+            ]:
+                tz_blk = _node_text(merged_dts, f"/thermal-zones/{tz}")
+                self.assertIn(f"thermal-sensors = <{sensor_ph}>;", tz_blk)
+
+    @unittest.skipUnless(os.path.exists(STOCK_VENDOR_BOOT_SLOT_B), "stock vendor_boot_slot_b.img not present")
+    def test_real_stock_vendor_boot_size_and_phandles(self) -> None:
+        stock_dtb0 = hybrid.extract_dtb0_from_vendor_boot_v3(STOCK_VENDOR_BOOT_SLOT_B)
+        dts = hybrid.build_hybrid_dts(stock_dtb0, hybrid.DEFAULT_BOOTARGS)
+        phs = [int(m, 16) for m in re.findall(r"phandle = <(0x[0-9a-fA-F]+)>", dts)]
+        self.assertEqual(len(phs), len(set(phs)), "duplicate phandle in real hybrid DTS")
+
+        with tempfile.TemporaryDirectory() as td:
+            dts_p = os.path.join(td, "hybrid.dts")
+            dtb_p = os.path.join(td, "hybrid.dtb")
+            with open(dts_p, "w", encoding="utf-8") as f:
+                f.write(dts)
+            subprocess.check_call(["dtc", "-q", "-I", "dts", "-O", "dtb", "-o", dtb_p, dts_p])
+            self.assertLessEqual(os.path.getsize(dtb_p), STOCK_DTB0_SLOT_SIZE)
+
+
+if __name__ == "__main__":
+    unittest.main()

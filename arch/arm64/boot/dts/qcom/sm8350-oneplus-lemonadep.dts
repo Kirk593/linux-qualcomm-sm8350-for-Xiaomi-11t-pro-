@@ -21,6 +21,8 @@
 #include <dt-bindings/iio/qcom,spmi-adc7-pm8350.h>
 #include <dt-bindings/iio/qcom,spmi-adc7-pm8350b.h>
 #include <dt-bindings/iio/qcom,spmi-adc7-pmk8350.h>
+#include <dt-bindings/iio/qcom,spmi-adc7-pmr735a.h>
+#include <dt-bindings/iio/qcom,spmi-adc7-pmr735b.h>
 #include <dt-bindings/input/input.h>
 #include <dt-bindings/pinctrl/qcom,pmic-gpio.h>
 #include <dt-bindings/regulator/qcom,rpmh-regulator.h>
@@ -1053,6 +1055,16 @@
 	io-channel-names = "thermal";
 };
 
+&pmr735a_temp_alarm {
+	io-channels = <&pmk8350_vadc PMR735A_ADC7_DIE_TEMP>;
+	io-channel-names = "thermal";
+};
+
+&pmr735b_temp_alarm {
+	io-channels = <&pmk8350_vadc PMR735B_ADC7_DIE_TEMP>;
+	io-channel-names = "thermal";
+};
+
 &pmk8350_rtc {
 	status = "okay";
 };
@@ -1110,6 +1122,18 @@
 		reg = <PM8350B_ADC7_VBAT_SNS>;
 		label = "pm8350b_vbat_sns";
 		qcom,pre-scaling = <1 3>;
+	};
+
+	channel@403 {
+		reg = <PMR735A_ADC7_DIE_TEMP>;
+		label = "pmr735a_die_temp";
+		qcom,pre-scaling = <1 1>;
+	};
+
+	channel@503 {
+		reg = <PMR735B_ADC7_DIE_TEMP>;
+		label = "pmr735b_die_temp";
+		qcom,pre-scaling = <1 1>;
 	};
 };
 
