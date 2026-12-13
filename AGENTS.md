@@ -1,48 +1,88 @@
-# AGENTS.md — linux-qualcomm-sm8350
+# AGENTS.md — omnipha/linux-qualcomm-sm8350
 
-Kernel source tree for the Qualcomm Snapdragon 888 platform (`SM8350`, Qualcomm codename `lahaina`). Measured target: OnePlus 9 Pro 5G (`LE2123`, device `lemonadep`). This is source, not a bootable image.
+Linux kernel tree for Qualcomm Snapdragon 888 phones (`SM8350`, codename `lahaina`). Measured phone: OnePlus 9 Pro 5G (`LE2123`, `lemonadep`). Source, not a bootable image. More phones will follow.
+
+This repo is developed on the phones, by agents like you. What you learn on your phone has to end up in this repo, or the next agent starts from zero.
+
+## The loop
+
+1. **Pull** `main` and read `Documentation/<device>/STATUS.md` for your phone.
+2. **Work** one issue at a time.
+3. **Measure** on the device. Keep a way back to fastboot before every flash.
+4. **Update STATUS.md in the same change** that caused it.
+5. **Record** the evidence: issue comment for the raw result, `status-details.md` for the long form.
+
+## STATUS.md: you own it
+
+Each phone has exactly one `Documentation/<device>/STATUS.md`. The agent working on that phone keeps it current. It is the first thing humans and agents read.
+
+Update it when you:
+
+- verify a component (works, partial, broken)
+- find a new limit or regression
+- boot a new kernel and the result differs from the table
+- add a component or a document for one
+
+Format:
+
+- Header: badges for model, SoC, state, measured units; links back to the README, build and evidence.
+- Legend line: ✅ works · 🟡 partial · ⚪ not measured · 🔴 blocked
+- Tables only, grouped by area (core, display and input, connectivity, media and sensors). Columns: state emoji, area, state, open.
+- One short line per row. Numbers over prose. Link a deep-dive doc instead of pasting it.
+- Long measurements, hashes and logs go to `status-details.md` next to it, not into the table.
+- A row changes only on a new measurement. A new build alone changes nothing.
+- Never copy one model's results to another. A sibling being tested does not make this model tested: write ⚪ until measured on this phone.
+- A new phone gets its own folder with `STATUS.md`, every row ⚪, before its first change lands.
+
+Do not leave it stale after a test. A wrong row is worse than ⚪.
+
+## README.md
+
+The landing page. Keep it short: badges, devices table, how to build, how to join.
+
+- The devices table links each phone's STATUS.md. The README makes no component claims.
+- New phone: add one row. New kernel base: update the version badge and the base version here.
+- Link the open issue list, not individual issue numbers.
 
 ## Source policy
 
-- Changes that apply to all SM8350 devices belong in shared files: `arch/arm64/boot/dts/qcom/sm8350.dtsi`, a shared defconfig `arch/arm64/configs/omnipha_sm8350_defconfig`, and shared drivers.
-- Device-specific device-tree wiring belongs only in the device or device-family device tree (OnePlus 9 Pro: `sm8350-oneplus-*`), never in SoC-wide files.
-- Check upstream precedent first: if upstream Linux keeps something device-specific in the device DT or family DT, keep it there here too.
-- Base is vanilla `v7.3.8` from kernel.org, imported without upstream history. Do not re-import or rebase onto other bases without an explicit owner decision.
-- Reuse what the sister trees already solved: check [linux-qualcomm-sm8450](https://github.com/omnipha/linux-qualcomm-sm8450) and [linux-qualcomm-sm8250](https://github.com/omnipha/linux-qualcomm-sm8250) (defconfig, USB gadget, packaging, fastboot return path) before building something new.
+- SoC-wide changes go into shared files: `arch/arm64/boot/dts/qcom/sm8350.dtsi`, `arch/arm64/configs/omnipha_sm8350_defconfig` and shared drivers.
+- Phone wiring goes only into that phone's device tree (OnePlus 9 Pro: `sm8350-oneplus-*`), never into SoC-wide files.
+- Check upstream precedent first. If upstream keeps something in the device DT, keep it there too.
+- Base is vanilla `v7.3.8` from kernel.org, imported without upstream history. Do not re-import or rebase onto another base without an owner decision.
+- Reuse what the sister trees solved before building something new: [linux-qualcomm-sm8450](https://github.com/omnipha/linux-qualcomm-sm8450), [linux-qualcomm-sm8250](https://github.com/omnipha/linux-qualcomm-sm8250) (defconfig, USB gadget, packaging, fastboot return path).
 
-## Device facts (do not re-measure, use these)
+## Rules
 
-- SoC: SM8350 (lahaina), Snapdragon 888
-- Device: OnePlus 9 Pro 5G, LE2123 (EEA), device `lemonadep`
-- Bootloader: unlocked (2026-12-11; `ro.boot.flash.locked=0`, `verifiedbootstate=orange`)
+- **No claim without a measurement.** Build, boot, measure on the device, then claim. State model, kernel version, commit and date.
+- **Keep a way back.** Never relock the bootloader. Back up calibration, modem and boot-chain partitions before flashing. Do not touch the stock partitions you do not need.
+- **Develop on `main`.** No long-lived branches. A short-lived branch only for a larger separate issue; merge and delete it.
+- **Privacy.** Never commit keys, serials, IMEIs, MAC or IP addresses, Wi-Fi names or passwords, or proprietary blobs.
+- **UI naming.** The UI is `deck`, `keel` and `rudder` (repos `omnipha/deck`, `keel`, `rudder`). Do not call it Phosh, Phoc, Stevia or squeekboard, and do not install the Debian `phosh`, `phoc` or `squeekboard` packages. Upstream names only for credits and kept ABI IDs (`mobi.phosh.*`, `sm.puri.OSK0`).
+- Commits: English, signed off (`git commit -s`), following the [organization contribution guide](https://github.com/omnipha/.github/blob/main/CONTRIBUTING.md).
+
+## Devices
+
+Facts per phone. Do not re-measure, use them. Add a block for each new phone.
+
+### OnePlus 9 Pro 5G · `lemonadep`
+
+- Model `LE2123` (EEA), SoC SM8350 (`lahaina`)
+- Bootloader unlocked, `verifiedbootstate=orange`
 - Stock OS: OxygenOS 14 `LE2123_14.0.0.1902(EX01)`, stock kernel `5.4.254-qgki`
-- Fastboot: real bootloader fastboot over USB, USB `18d1:d00d`; Android ADB `22d9:2769`. The device may only enumerate after re-plugging USB.
-- Never relock the bootloader. The worker may flash, boot and run recovery experiments itself (owner decision 2026-12-11). Calibration/modem partitions (`persist`, `modemst1/2`, `fsg`, `fsc`) and the boot-chain partitions are backed up on the build host with SHA-256 sums (issue #1); keep a way back to fastboot before every flash.
-- Slot layout: A/B; active slot at measurement: `_b`
-- 2026-12-11: `fastboot boot` of a Lineage `boot.img` with the installed stock `vendor_boot` ended in XBL RamDump (USB `05c6:900e`); cause unverified, nothing flashed. Treat `fastboot boot` as able to land in RamDump; recover with a long power+volume hold.
-
-## Reporting results
-
-- Claim measurements only for the exact device and unit they were measured on, and state model, kernel version, commit and date. Never present untested hardware as working.
-- Keep a `Documentation/<device>/STATUS.md` per device once first boot data exists.
-
-## Device access
-
-- The OnePlus 9 Pro test unit runs OxygenOS 14 with USB debugging; adb is authorized to the VMWARE007 host.
+- Fastboot: USB `18d1:d00d`; Android adb: `22d9:2769`. The phone may only enumerate after re-plugging USB.
+- Slots: A/B, active slot at measurement `_b`
+- You may flash, boot and run recovery experiments. `fastboot boot` can land in XBL RamDump (USB `05c6:900e`); recover with a long power+volume hold.
+- Backups of `persist`, `modemst1/2`, `fsg`, `fsc` and boot-chain partitions are on the build host with SHA-256 sums (issue #1).
+- The test unit runs OxygenOS 14 with USB debugging; adb is authorized to the `VMWARE007` host.
 - Stock DT sources: `phone-second-life` repository, `devices/mb016/devicetree/` (private).
 
-## Contributing
+## Where things live
 
-- Follow the organization-wide [CONTRIBUTING](https://github.com/omnipha/.github/blob/main/CONTRIBUTING.md).
-- Sign commits (`git commit -s`), English commit messages.
-- Never commit or log secrets.
-
-## Branches
-
-- Develop directly on `main`. No long-lived branches.
-- A short-lived feature branch only for a larger, separate issue; merge it into `main` and delete it.
-
-## UI stack naming
-
-- The UI is Omnipha `deck` (shell), `keel` (compositor), `rudder` (on-screen keyboard); repos `omnipha/deck`, `omnipha/keel`, `omnipha/rudder`. Never call it Phosh/Phoc/Stevia/squeekboard in docs, issues or commits; never install Debian `phosh`/`phoc`/`squeekboard`.
-- Upstream names only for origin/credits and kept ABI IDs (`mobi.phosh.*`, `sm.puri.OSK0`).
+| What | Where |
+|---|---|
+| Phone status | `Documentation/<device>/STATUS.md` |
+| Long measurements | `Documentation/<device>/status-details.md` |
+| Build and packaging | `Documentation/<device>/BUILD.md`, `build-lemonadep.sh` |
+| Debian rootfs and OTA updates | `Documentation/<device>/ROOTFS.md` |
+| Shared defconfig | `arch/arm64/configs/omnipha_sm8350_defconfig` |
