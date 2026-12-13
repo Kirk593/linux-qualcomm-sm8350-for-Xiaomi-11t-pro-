@@ -260,6 +260,124 @@ SYNTHETIC_STOCK_DTS = """/dts-v1/;
 \t\tqcom,ssc@5c00000 {
 \t\t\tstatus = "okay";
 \t\t};
+
+\t\tqcom,aopclk {
+\t\t\tcompatible = "qcom,aop-qmp-clk";
+\t\t\t#clock-cells = <1>;
+\t\t\tphandle = <0x2f>;
+\t\t};
+
+\t\treplicator@6046000 {
+\t\t\tcompatible = "arm,coresight-dynamic-replicator", "arm,primecell";
+\t\t\treg = <0x6046000 0x1000>;
+\t\t\tclocks = <0x2f 0x00>;
+\t\t\tclock-names = "apb_pclk";
+\t\t\tphandle = <0x433>;
+
+\t\t\tin-ports {
+\t\t\t\tport {
+\t\t\t\t\tendpoint {
+\t\t\t\t\t\tremote-endpoint = <0xfc>;
+\t\t\t\t\t\tphandle = <0xff>;
+\t\t\t\t\t};
+\t\t\t\t};
+\t\t\t};
+
+\t\t\tout-ports {
+\t\t\t\t#address-cells = <1>;
+\t\t\t\t#size-cells = <0>;
+\t\t\t\tport@0 {
+\t\t\t\t\treg = <0>;
+\t\t\t\t\tendpoint {
+\t\t\t\t\t\tremote-endpoint = <0xfd>;
+\t\t\t\t\t\tphandle = <0x109>;
+\t\t\t\t\t};
+\t\t\t\t};
+\t\t\t};
+\t\t};
+
+\t\treplicator@6b06000 {
+\t\t\tcompatible = "arm,coresight-dynamic-replicator", "arm,primecell";
+\t\t\treg = <0x6b06000 0x1000>;
+\t\t\tclocks = <0x2f 0x00>;
+\t\t\tclock-names = "apb_pclk";
+\t\t\tphandle = <0x434>;
+
+\t\t\tin-ports {
+\t\t\t\tport {
+\t\t\t\t\tendpoint {
+\t\t\t\t\t\tremote-endpoint = <0xfe>;
+\t\t\t\t\t\tphandle = <0x106>;
+\t\t\t\t\t};
+\t\t\t\t};
+\t\t\t};
+
+\t\t\tout-ports {
+\t\t\t\t#address-cells = <1>;
+\t\t\t\t#size-cells = <0>;
+\t\t\t\tport@0 {
+\t\t\t\t\treg = <0>;
+\t\t\t\t\tendpoint {
+\t\t\t\t\t\tremote-endpoint = <0xff>;
+\t\t\t\t\t\tphandle = <0xfc>;
+\t\t\t\t\t};
+\t\t\t\t};
+\t\t\t\tport@1 {
+\t\t\t\t\treg = <1>;
+\t\t\t\t\tendpoint {
+\t\t\t\t\t\tremote-endpoint = <0x100>;
+\t\t\t\t\t\tphandle = <0x101>;
+\t\t\t\t\t};
+\t\t\t\t};
+\t\t\t};
+\t\t};
+
+\t\tdummy_sink {
+\t\t\tcompatible = "qcom,coresight-dummy";
+\t\t\tphandle = <0x435>;
+\t\t\tin-ports {
+\t\t\t\tport {
+\t\t\t\t\tendpoint {
+\t\t\t\t\t\tremote-endpoint = <0x101>;
+\t\t\t\t\t\tphandle = <0x100>;
+\t\t\t\t\t};
+\t\t\t\t};
+\t\t\t};
+\t\t};
+
+\t\ttmc@6b05000 {
+\t\t\tcompatible = "arm,primecell";
+\t\t\tarm,primecell-periphid = <0xbb961>;
+\t\t\treg = <0x6b05000 0x1000>;
+\t\t\tclocks = <0x2f 0x00>;
+\t\t\tclock-names = "apb_pclk";
+\t\t\tphandle = <0x436>;
+\t\t\tout-ports {
+\t\t\t\tport {
+\t\t\t\t\tendpoint {
+\t\t\t\t\t\tremote-endpoint = <0x106>;
+\t\t\t\t\t\tphandle = <0xfe>;
+\t\t\t\t\t};
+\t\t\t\t};
+\t\t\t};
+\t\t};
+
+\t\ttmc@6048000 {
+\t\t\tcompatible = "arm,primecell";
+\t\t\tarm,primecell-periphid = <0xbb961>;
+\t\t\treg = <0x6048000 0x1000>;
+\t\t\tclocks = <0x2f 0x00>;
+\t\t\tclock-names = "apb_pclk";
+\t\t\tphandle = <0x437>;
+\t\t\tin-ports {
+\t\t\t\tport {
+\t\t\t\t\tendpoint {
+\t\t\t\t\t\tremote-endpoint = <0x109>;
+\t\t\t\t\t\tphandle = <0xfd>;
+\t\t\t\t\t};
+\t\t\t\t};
+\t\t\t};
+\t\t};
 \t};
 };
 """
@@ -454,12 +572,36 @@ class LemonadepHybridDtbTest(unittest.TestCase):
                 tz_blk = _node_text(merged_dts, f"/thermal-zones/{tz}")
                 self.assertIn(f"thermal-sensors = <{sensor_ph}>;", tz_blk)
 
+            for cs_path in (
+                "/soc/replicator@6046000",
+                "/soc/replicator@6b06000",
+                "/soc/tmc@6048000",
+                "/soc/tmc@6b05000",
+                "/soc/dummy_sink",
+            ):
+                cs_blk = _node_text(merged_dts, cs_path)
+                self.assertIn('status = "disabled";', cs_blk, f"{cs_path} should be disabled")
+
     @unittest.skipUnless(os.path.exists(STOCK_VENDOR_BOOT_SLOT_B), "stock vendor_boot_slot_b.img not present")
     def test_real_stock_vendor_boot_size_and_phandles(self) -> None:
         stock_dtb0 = hybrid.extract_dtb0_from_vendor_boot_v3(STOCK_VENDOR_BOOT_SLOT_B)
         dts = hybrid.build_hybrid_dts(stock_dtb0, hybrid.DEFAULT_BOOTARGS)
         phs = [int(m, 16) for m in re.findall(r"phandle = <(0x[0-9a-fA-F]+)>", dts)]
         self.assertEqual(len(phs), len(set(phs)), "duplicate phandle in real hybrid DTS")
+
+        for cs_path in (
+            "/soc/replicator@6046000",
+            "/soc/replicator@6b06000",
+            "/soc/tmc@6048000",
+            "/soc/tmc@6b05000",
+            "/soc/dummy_sink",
+        ):
+            cs_blk = _node_text(dts, cs_path)
+            self.assertIn('status = "disabled";', cs_blk, f"{cs_path} should be disabled in real hybrid DTS")
+
+        # Keep #56 PMIC ADC and temp-alarm disabled-stock + -ml nodes intact.
+        self.assertIn('status = "disabled";', _node_text(dts, "/soc/qcom,spmi@c440000/qcom,pmk8350@0/vadc@3100"))
+        self.assertIn("channel@403", _node_text(dts, "/soc/qcom,spmi@c440000/qcom,pmk8350@0/adc-ml@3100"))
 
         with tempfile.TemporaryDirectory() as td:
             dts_p = os.path.join(td, "hybrid.dts")

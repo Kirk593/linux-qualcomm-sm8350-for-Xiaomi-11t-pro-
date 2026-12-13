@@ -1335,6 +1335,28 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
         lambda b: set_prop(b, "status", '\t\t\tstatus = "disabled";'),
     )
 
+    # Disable genuinely unused stock CoreSight replicator/sink graph (#60):
+    # CONFIG_CORESIGHT is disabled and upstream sm8350.dtsi defines no CoreSight
+    # nodes, while replicator@6046000 and replicator@6b06000 lack
+    # arm,primecell-periphid and defer forever in amba_read_periphid() waiting
+    # on the unbacked stock qcom,aopclk node (clocks = <0x2f 0>). Preserve
+    # endpoint phandles so remaining CoreSight nodes have no dangling references.
+    for cs_path in (
+        "/soc/replicator@6046000",
+        "/soc/replicator@6b06000",
+        "/soc/tmc@6048000",
+        "/soc/tmc@6b05000",
+        "/soc/dummy_sink",
+    ):
+        try:
+            dts = replace_node_body(
+                dts,
+                cs_path,
+                lambda b: set_prop(b, "status", '\t\t\tstatus = "disabled";'),
+            )
+        except KeyError:
+            pass
+
     # Replace downstream /soc/qcom,pmic_glink with mainline SM8350 pmic-glink +
     # usb-c-connector wired to usb@a600000 (role-switch) and phy-ml@88e8000
     # (orientation-switch). Keep legacy child phandles (0xf3/0xf6/0x2a6) under a
