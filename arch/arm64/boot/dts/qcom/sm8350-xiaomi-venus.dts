@@ -517,8 +517,20 @@
 	status = "okay";
 };
 
+&soc {
+	ufs_mem_ice: crypto@1d88000 {
+		compatible = "qcom,inline-crypto-engine";
+		reg = <0 0x01d88000 0 0x18000>;
+		clocks = <&gcc GCC_UFS_PHY_ICE_CORE_CLK>,
+			 <&gcc GCC_UFS_PHY_AHB_CLK>;
+		clock-names = "core", "iface";
+		power-domains = <&gcc UFS_PHY_GDSC>;
+	};
+};
+
 &ufs_mem_hc {
 	reset-gpios = <&tlmm 203 GPIO_ACTIVE_LOW>;
+	qcom,ice = <&ufs_mem_ice>;
 
 	vcc-supply = <&vreg_l7b_2p96>;
 	vcc-max-microamp = <800000>;

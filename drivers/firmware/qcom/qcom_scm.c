@@ -2735,6 +2735,9 @@ static const struct of_device_id qcom_scm_qseecom_allowlist[] __maybe_unused = {
 	/* OnePlus 9 Pro (standalone DT + hybrid DTB with stock lahaina-mtp compatible) */
 	{ .compatible = "oneplus,lemonadep" },
 	{ .compatible = "qcom,lahaina-mtp" },
+	/* Xiaomi Mi 11 (standalone DT + hybrid DTB with stock lahaina compatible) */
+	{ .compatible = "xiaomi,venus" },
+	{ .compatible = "qcom,lahaina" },
 	{ }
 };
 

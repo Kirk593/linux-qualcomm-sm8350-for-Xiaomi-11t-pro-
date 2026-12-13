@@ -227,6 +227,27 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t};"""
     dts = replace_node(dts, "/soc/qcom,gcc@100000", gcc_new)
 
+    # 7b. Interconnects used by UFS (aggre1_noc, mc_virt, gem_noc, config_noc) and crypto (aggre2_noc).
+    #     Stock bcm_voter inside /soc/rsc@18200000 has phandle 0x87.
+    for icc_path, icc_compat in [
+        ("/soc/interconnect@1500000", "qcom,sm8350-config-noc"),
+        ("/soc/interconnect@1580000", "qcom,sm8350-mc-virt"),
+        ("/soc/interconnect@1680000", "qcom,sm8350-system-noc"),
+        ("/soc/interconnect@16e0000", "qcom,sm8350-aggre1-noc"),
+        ("/soc/interconnect@1700000", "qcom,sm8350-aggre2-noc"),
+        ("/soc/interconnect@9100000", "qcom,sm8350-gem-noc"),
+    ]:
+        def _icc(blk: str, c: str = icc_compat) -> str:
+            blk = set_prop(blk, "compatible", f'\t\t\tcompatible = "{c}";')
+            blk = set_prop(blk, "#interconnect-cells", "\t\t\t#interconnect-cells = <2>;")
+            blk = del_prop(blk, "qcom,bcm-voter-names")
+            blk = del_prop(blk, "clocks")
+            blk = del_prop(blk, "clock-names")
+            blk = set_prop(blk, "qcom,bcm-voters", "\t\t\tqcom,bcm-voters = <0x87>;")
+            return blk
+
+        dts = replace_node_body(dts, icc_path, _icc)
+
     # 8. Root vph-pwr-regulator + RPMh clk/power/regulators inside /soc/rsc@18200000.
     top_vph = """\tvph-pwr-regulator {
 \t\tcompatible = "regulator-fixed";
@@ -513,6 +534,16 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t\tphandle = <0x731>;
 \t\t};
 
+\t\tice-ml@1d88000 {
+\t\t\tcompatible = "qcom,inline-crypto-engine";
+\t\t\treg = <0x1d88000 0x18000>;
+\t\t\tclocks = <0x2e 158 0x2e 154>;
+\t\t\tclock-names = "core", "iface";
+\t\t\tpower-domains = <0x2e 3>;
+\t\t\tstatus = "okay";
+\t\t\tphandle = <0x732>;
+\t\t};
+
 \t\tufshc-ml@1d84000 {
 \t\t\tcompatible = "qcom,sm8350-ufshc", "qcom,ufshc", "jedec,ufs-2.0";
 \t\t\treg = <0x1d84000 0x3000>;
@@ -527,9 +558,12 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t\tpower-domains = <0x2e 3>;
 \t\t\tiommus = <0x28 0xe0 0>;
 \t\t\tdma-coherent;
+\t\t\tinterconnects = <0x8d 4 7 0x8a 1 7 0x8e 2 7 0x8f 43 7>;
+\t\t\tinterconnect-names = "ufs-ddr", "cpu-ufs";
 \t\t\tclock-names = "core_clk", "bus_aggr_clk", "iface_clk", "core_clk_unipro", "ref_clk", "tx_lane0_sync_clk", "rx_lane0_sync_clk", "rx_lane1_sync_clk";
 \t\t\tclocks = <0x2e 155 0x2e 16 0x2e 154 0x2e 170 0x701 0 0x2e 168 0x2e 164 0x2e 166>;
 \t\t\tfreq-table-hz = <75000000 300000000 0 0 0 0 75000000 300000000 0 0 0 0 0 0 0 0>;
+\t\t\tqcom,ice = <0x732>;
 \t\t\tvcc-supply = <0x717>;
 \t\t\tvcc-max-microamp = <800000>;
 \t\t\tvccq-supply = <0x719>;
