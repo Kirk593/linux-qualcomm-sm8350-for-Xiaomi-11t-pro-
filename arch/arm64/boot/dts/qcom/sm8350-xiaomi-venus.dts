@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/*
+ * Minimal baseline device tree for the Xiaomi Mi 11 (M2011K2G, venus, SM8350).
+ *
+ * Built on upstream sm8350.dtsi and the SM8350 PMIC DTSI set (pm8350,
+ * pm8350b, pm8350c, pmk8350, pmr735a, pmr735b). pmk8350.dtsi provides
+ * nvmem-reboot-mode (mode-bootloader = <0x02>) and pon_pwrkey (KEY_POWER).
+ *
+ * Board-specific wiring that requires verification against the private stock
+ * live.dts (issue #50) is intentionally omitted rather than guessed from
+ * other SM8350 devices:
+ *   - /memory, /reserved-memory, and ramoops (address/size/ecc-size)
+ *   - Bootloader matching properties (qcom,msm-id / qcom,board-id / stubs)
+ *   - &apps_rsc RPMh regulator constraints and rail wiring
+ *   - &ufs_mem_hc / &ufs_mem_phy reset GPIO and power supplies
+ *   - &usb_1 / &usb_1_dwc3 (a600000) / PHY supplies and Type-C role wiring
+ *   - Volume key bindings (&pon_resin and/or gpio-keys PMIC GPIOs)
+ *   - nvmem-reboot-mode validation against Xiaomi ABL
+ */
+
+/dts-v1/;
+
+#include <dt-bindings/input/input.h>
+#include <dt-bindings/regulator/qcom,rpmh-regulator.h>
+#include "sm8350.dtsi"
+#include "pm8350.dtsi"
+#include "pm8350b.dtsi"
+#include "pm8350c.dtsi"
+#include "pmk8350.dtsi"
+#include "pmr735a.dtsi"
+#include "pmr735b.dtsi"
+
+/ {
+	model = "Xiaomi Mi 11";
+	compatible = "xiaomi,venus", "qcom,sm8350";
+	chassis-type = "handset";
+
+	vph_pwr: vph-pwr-regulator {
+		compatible = "regulator-fixed";
+		regulator-name = "vph_pwr";
+		regulator-min-microvolt = <3700000>;
+		regulator-max-microvolt = <3700000>;
+
+		regulator-always-on;
+		regulator-boot-on;
+	};
+};
+
+&pmk8350_rtc {
+	status = "okay";
+};
+
+&pon_pwrkey {
+	status = "okay";
+};

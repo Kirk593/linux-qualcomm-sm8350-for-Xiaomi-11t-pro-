@@ -42,10 +42,17 @@ if [ -r /proc/cmdline ]; then
 	done
 fi
 
+if [ -r /etc/default/gadget ]; then
+	. /etc/default/gadget
+fi
+
 NET_FUNC="${1:-${GADGET_NET:-${CMDLINE_NET:-rndis}}}"
 GADGET_IP="${GADGET_IP:-${CMDLINE_IP:-172.16.42.1/24}}"
 PREFERRED_UDC="${GADGET_UDC:-a600000.usb}"
 GADGET_NAME="${GADGET_NAME:-lemonadep}"
+GADGET_SERIAL="${GADGET_SERIAL:-${GADGET_NAME}-0001}"
+GADGET_MANUFACTURER="${GADGET_MANUFACTURER:-Omnipha}"
+GADGET_PRODUCT="${GADGET_PRODUCT:-OnePlus 9 Pro (SM8350)}"
 DEV_MAC="${GADGET_DEV_MAC:-02:00:00:83:50:01}"
 HOST_MAC="${GADGET_HOST_MAC:-02:00:00:83:50:02}"
 UDC_TIMEOUT_S="${UDC_TIMEOUT_S:-5}"
@@ -108,9 +115,9 @@ echo 0x02 > "$GADGET_DIR/bDeviceSubClass"
 echo 0x01 > "$GADGET_DIR/bDeviceProtocol"
 
 mkdir -p "$GADGET_DIR/strings/0x409"
-echo "lemonadep-0001" > "$GADGET_DIR/strings/0x409/serialnumber"
-echo "Omnipha" > "$GADGET_DIR/strings/0x409/manufacturer"
-echo "OnePlus 9 Pro (SM8350)" > "$GADGET_DIR/strings/0x409/product"
+echo "$GADGET_SERIAL" > "$GADGET_DIR/strings/0x409/serialnumber"
+echo "$GADGET_MANUFACTURER" > "$GADGET_DIR/strings/0x409/manufacturer"
+echo "$GADGET_PRODUCT" > "$GADGET_DIR/strings/0x409/product"
 
 NET_DIR="$GADGET_DIR/functions/${NET_FUNC}.usb0"
 mkdir -p "$NET_DIR"
