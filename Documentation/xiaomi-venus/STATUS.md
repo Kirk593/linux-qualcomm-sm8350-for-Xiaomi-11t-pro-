@@ -13,13 +13,13 @@
 
 ✅ works · 🟡 partial · ⚪ not measured · 🔴 blocked
 
-Measured on `M2011K2G` (`1` unit, `VMWARE006`), kernel `7.3.8-gd53cfe8a396f` (commit `d53cfe8a3`, `2026-12-13`). Results do not transfer to other units or models.
+Measured on `M2011K2G` (`1` unit, `VMWARE006`), kernel `7.3.8-gd53cfe8a396f` (commit `d53cfe8a3`, `2026-12-13`) through `7.3.8-g5ce4b60a9b4e` (commit `5ce4b60a9`, `2026-12-13`). Results do not transfer to other units or models.
 
 ## 🧱 Core
 
 | | Area | State | Open |
 |---|---|---|---|
-| ✅ | Boot, storage | Flashed `boot_b` + hybrid `vendor_boot_b`, UFS 6 LUNs (`sda1..sda34`) (`7.3.8-gd53cfe8a396f`, `2026-12-13`) | Persistent rootfs ([#52](https://github.com/omnipha/linux-qualcomm-sm8350/issues/52)); throughput & crypto ([#61](https://github.com/omnipha/linux-qualcomm-sm8350/issues/61)) |
+| ✅ | Boot, storage | UFS 3.1 `HS_GEAR4` 2L (`1033.0 MiB/s` QD4 read, `38.4k` IOPS), ICE `1056.4 MiB/s`, QSEECOM `0x1402000` (`7.3.8-g5ce4b60a9b4e`, `2026-12-13`) | Persistent rootfs ([#52](https://github.com/omnipha/linux-qualcomm-sm8350/issues/52)); QCE `BROKEN` upstream |
 | ✅ | Fastboot return | `601.25 s` watchdog return to `18d1:d00d` via `nvmem-reboot-mode` (`7.3.8-gd53cfe8a396f`, `2026-12-13`) | TZ-owned WDT; panic reset untested |
 | 🟡 | Thermal, cpufreq | 33 thermal zones registered; `cpufreq-cpu4/7` trip bind `-22` (`7.3.8-gd53cfe8a396f`, `2026-12-13`) | Cpufreq scaling & thermal burn ([#62](https://github.com/omnipha/linux-qualcomm-sm8350/issues/62)) |
 
@@ -53,4 +53,4 @@ Measured on `M2011K2G` (`1` unit, `VMWARE006`), kernel `7.3.8-gd53cfe8a396f` (co
 
 [Full measurements](status-details.md) · [Bring-up plan](BRINGUP.md) · [First boot panel photo](images/first-boot-display-2026-12-13.jpg) · [Open issues](https://github.com/omnipha/linux-qualcomm-sm8350/issues)
 
-Stock facts, measured 2026-12-13 after the unlock: Android 12, MIUI 13 `V13.0.8.0.SKBEUXM`, kernel `5.4.147-qgki`, A/B slots, active slot `_b`, display 1440×3200, bootloader unlocked (`fastboot getvar unlocked` = `yes`). Stock live device tree and 57 verified partition dumps are archived privately on the build host. Mainline `sm8350-xiaomi-venus.dts`, [`build-venus.sh`](../../build-venus.sh) (`--hybrid-dtb` via [`tools/venus_hybrid_dtb.py`](../../tools/venus_hybrid_dtb.py)), USB gadget console/SSH (`1d6b:0104`), and automatic `600 s` fastboot return are verified on hardware (`7.3.8-gd53cfe8a396f`). Issues: [#50](https://github.com/omnipha/linux-qualcomm-sm8350/issues/50) build, [#51](https://github.com/omnipha/linux-qualcomm-sm8350/issues/51) first boot, [#52](https://github.com/omnipha/linux-qualcomm-sm8350/issues/52) rootfs, [#53](https://github.com/omnipha/linux-qualcomm-sm8350/issues/53) bring-up plan ([#61](https://github.com/omnipha/linux-qualcomm-sm8350/issues/61)–[#74](https://github.com/omnipha/linux-qualcomm-sm8350/issues/74)).
+Stock facts, measured 2026-12-13 after the unlock: Android 12, MIUI 13 `V13.0.8.0.SKBEUXM`, kernel `5.4.147-qgki`, A/B slots, active slot `_b`, display 1440×3200, bootloader unlocked (`fastboot getvar unlocked` = `yes`). Stock live device tree and 57 verified partition dumps are archived privately on the build host. Mainline `sm8350-xiaomi-venus.dts`, [`build-venus.sh`](../../build-venus.sh) (`--hybrid-dtb` via [`tools/venus_hybrid_dtb.py`](../../tools/venus_hybrid_dtb.py)), USB gadget console/SSH (`1d6b:0104`), automatic `600 s` fastboot return, and UFS 3.1 / ICE / QSEECOM (`7.3.8-g5ce4b60a9b4e`) are verified on hardware. Issues: [#50](https://github.com/omnipha/linux-qualcomm-sm8350/issues/50) build, [#51](https://github.com/omnipha/linux-qualcomm-sm8350/issues/51) first boot, [#52](https://github.com/omnipha/linux-qualcomm-sm8350/issues/52) rootfs, [#53](https://github.com/omnipha/linux-qualcomm-sm8350/issues/53) bring-up plan ([#61](https://github.com/omnipha/linux-qualcomm-sm8350/issues/61)–[#74](https://github.com/omnipha/linux-qualcomm-sm8350/issues/74)).

@@ -49,3 +49,29 @@ Base kernel build from `d53cfe8a3` (`./build-venus.sh --no-modules`):
 ## Post-Test Stock Restore Check (`2026-12-13`)
 
 After the automatic fastboot return completed, stock `boot_b.img` (`0cd323d2...`) and `vendor_boot_b.img` (`e37e4ebe...`) were flashed back to slot `_b` (`OKAY` / `OKAY`), followed by `fastboot boot twrp-3.7.0_11-0-venus.img` (`Sending 'boot.img' OKAY [6.033s]`, `Booting OKAY [0.244s]`, host USB `3-2` disconnected cleanly). Unattended TWRP did not re-expose `adb` over USB without on-screen/cable interaction, so remote on-device SHA-256 readback of restored `_b` was not completed.
+
+## UFS Storage, ICE Inline Crypto, QSEECOM & Kernel Crypto (`7.3.8-g5ce4b60a9b4e`, `2026-12-13`, Issue `#61`)
+
+- **Build & images (`5ce4b60a9`, `./build-venus.sh --hybrid-dtb --no-modules`):**
+  - `Image`: `372a2ae60a5c1a939284ca8add593fbda33aa5cff26baad6a7eb6506199fcfe6`
+  - `boot.img`: `af320730bf1c4ec4854a42bc957bc808da8475984ae22d40abbdfa1d32c9c29b`
+  - `vendor_boot.img`: `e192edd5385f414261f795d6b2878ed351c5c159a669d11a4499643c33c556ec` (`dtb#0` padded `455,165 -> 476,052` B)
+  - `sm8350-xiaomi-venus.dtb` (standalone `W=1` check): `a27578c32fc4aa55ee78649cd780e2441a9966b7f4f3cf5b13f2548e1be3cbbc`
+- **UFS 3.1 link scaling & health (`1d84000.ufshc-ml`, `SKhynix HN8T15BZGKX016`, rev `A043`, spec `0x0310`):**
+  - Enumerated all 6 LUNs (`sda` `246,636,544` 1K-blocks, `sdb` `16,384`, `sdc` `16,384`, `sdd` `32,768`, `sde` `3,145,728`, `sdf` `32,768`) with `120` GPT partitions (`sda1..sda34`, `sdb1..2`, `sdc1..2`, `sdd1..5`, `sde1..71`, `sdf1..6`).
+  - Enabled SM8350 interconnects (`config_noc`, `mc_virt`, `system_noc`, `aggre1_noc`, `aggre2_noc`, `gem_noc` via `bcm_voter` `<0x87>`) and UFS `ufs-ddr` / `cpu-ufs` paths in `tools/venus_hybrid_dtb.py`.
+  - Dynamic devfreq scaling (`clkscale_enable=1`, `simple_ondemand`, `75,000,000` <-> `300,000,000` Hz) verified: idle `HS_GEAR1` (`75 MHz`) transitions cleanly to **`HS_GEAR4`**, **`2` lanes**, **`FAST_MODE`**, **`HS_RATE_B`** (`300 MHz`) under `O_DIRECT` load.
+  - Post-benchmark `/sys/kernel/debug/ufshcd/1d84000.ufshc-ml/` reported `saved_err=0`, `saved_uic_err=0`, `0` PHY/DataLink/Network/Transport/DME/auto-hibern8/fatal errors, `0` host resets, `0` SCSI aborts, and **`0` `arm-smmu` faults** (`dmesg`).
+- **Measured read-only UFS throughput (`/dev/sda`, `O_DIRECT`):**
+  - `QD=1` sequential (`256 MiB`, `4 MiB` blocks): **`753.95 MiB/s`** (`0.340 s`; cold-start `464.33 MiB/s` pre-scale)
+  - `QD=4` parallel sequential (`512 MiB`, `4 × 128 MiB`, `1 MiB` blocks): **`1,032.96 MiB/s`** (`0.496 s`)
+  - `QD=1` random `4 KiB` (`4,000` ops): **`9,303 IOPS`** (`36.34 MiB/s`, `0.430 s`)
+  - `QD=4` random `4 KiB` (`8,000` ops): **`38,358 IOPS`** (`149.84 MiB/s`, `0.209 s`)
+- **UFS Inline Crypto Engine (`1d88000.ice-ml`):**
+  - `qcom-ice` detected **ICE `v3.2.0`** and **HWKM `v1`** (`raw_keys: supported`, `64` keyslots, `64`-bit DUN, `AES-256-XTS: 0x1fe00` in `/sys/block/sda/queue/crypto/`).
+  - `dm-inlinecrypt` read-only test (`DM_READONLY_FLAG`, `aes-xts-plain64`, `sector_size:4096`, `iv_large_sectors`, mapped onto `/dev/sda34` with `CONFIG_BLK_INLINE_ENCRYPTION_FALLBACK` disabled) read `64 MiB` (`1 MiB` `O_DIRECT`) at **`1,056.35 MiB/s`** (`0.061 s`, **PASS**), exercising hardware ICE keyslot programming and inline decryption with zero errors or SMMU faults.
+- **`QSEECOM` & kernel crypto (`qce` / ARM64 CE):**
+  - `qcom_scm` detected **`qseecom` version `0x1402000`**; `qcom_qseecom` bound `qcom.tz.uefisecapp` (`xiaomi,venus` / `qcom,lahaina` allowlist entries), and `/dev/tee0` returned `TEE_IOC_VERSION` `impl_id=5` (`TEE_IMPL_ID_QSEECOM`, `impl_caps=0x0`, `gen_caps=0x0`).
+  - **Mainline `qcrypto` (`qcom,sm8350-qce` at `0x1dfa000`) gap:** Upstream `drivers/crypto/Kconfig` marks `CONFIG_CRYPTO_DEV_QCE` `depends on (BROKEN && ARCH_QCOM) || COMPILE_TEST` because HLOS lacks exclusive CE access (races with TrustZone; stock `live.dts` also sets `qcom,ce-hw-shared` and `qcom,use-sw-*-algo`) and is slower than ARM64 Crypto Extensions.
+  - All `/proc/crypto` selftests `passed`; userspace `AF_ALG` verification on `ARM64 CE` passed `sha256("abc")` (`826.24 MiB/s` over `64 MiB`), `xts(aes)` 4 KiB roundtrip (`xts-aes-ce`), and `cbc(aes)` 4 KiB roundtrip (`cbc-aes-ce`).
+- **Fastboot return:** Returned cleanly from mainline `7.3.8-g5ce4b60a9b4e` to fastboot (`18d1:d00d`, `706b8f49`) via `/sbin/venus-reboot-fastboot`.
