@@ -2,6 +2,10 @@
 # Shared SM8350 kernel, DTB, initramfs, and Android boot image packaging helpers.
 
 sm8350_require_tools() {
+	if ! command -v clang >/dev/null 2>&1 && [ -x /usr/lib/llvm-17/bin/clang ]; then
+		PATH="/usr/lib/llvm-17/bin:${PATH}"
+		export PATH
+	fi
 	local missing=0
 	for tool in make clang ld.lld llvm-objcopy mkbootimg unpack_bootimg dtc python3 cpio gzip lz4 sha256sum find sort; do
 		if ! command -v "${tool}" >/dev/null 2>&1; then
@@ -37,44 +41,74 @@ sm8350_build_deterministic_cpio() {
 	local out_file="$2"
 	local include_root="$3"
 	local comp="${4:-lz4}"
+	local create_devs="${5:-0}"
 
-	find "${src_dir}" -exec touch -h -d "@${SOURCE_DATE_EPOCH}" {} +
-	if [ "${include_root}" = "1" ]; then
-		(
-			cd "${src_dir}"
-			find . -print0 | LC_ALL=C sort -z | \
-				cpio --null --reproducible -o -H newc --owner=0:0 --quiet
-		)
-	else
-		(
-			cd "${src_dir}"
-			find . -mindepth 1 -print0 | LC_ALL=C sort -z | \
-				cpio --null --reproducible -o -H newc --owner=0:0 --quiet
-		)
-	fi | case "${comp}" in
-		lz4) lz4 -l -9 -c > "${out_file}" ;;
-		gzip) gzip -n -9 > "${out_file}" ;;
-		*) echo "ERROR: unsupported cpio compressor: ${comp}" >&2; return 1 ;;
-	esac
+	local runner=(sh -s)
+	if command -v fakeroot >/dev/null 2>&1; then
+		runner=(fakeroot -- sh -s)
+	elif [ "${create_devs}" = "1" ]; then
+		create_devs="0"
+	fi
+
+	"${runner[@]}" "${src_dir}" "${out_file}" "${include_root}" "${comp}" "${create_devs}" "${SOURCE_DATE_EPOCH}" <<'CPIO_SH'
+set -eu
+src_dir="$1"
+out_file="$2"
+include_root="$3"
+comp="$4"
+create_devs="$5"
+epoch="$6"
+
+if [ "${create_devs}" = "1" ]; then
+	mknod -m 0622 "${src_dir}/dev/console" c 5 1
+	mknod -m 0644 "${src_dir}/dev/kmsg" c 1 11
+	mknod -m 0666 "${src_dir}/dev/null" c 1 3
+	mknod -m 0666 "${src_dir}/dev/zero" c 1 5
+	mknod -m 0666 "${src_dir}/dev/ptmx" c 5 2
+	mknod -m 0666 "${src_dir}/dev/tty" c 5 0
+	mknod -m 0620 "${src_dir}/dev/tty0" c 4 0
+	mknod -m 0620 "${src_dir}/dev/tty1" c 4 1
+fi
+
+find "${src_dir}" -exec touch -h -d "@${epoch}" {} +
+if [ "${include_root}" = "1" ]; then
+	(
+		cd "${src_dir}"
+		find . -print0 | LC_ALL=C sort -z | \
+			cpio --null --reproducible -o -H newc --owner=0:0 --quiet
+	)
+else
+	(
+		cd "${src_dir}"
+		find . -mindepth 1 -print0 | LC_ALL=C sort -z | \
+			cpio --null --reproducible -o -H newc --owner=0:0 --quiet
+	)
+fi | case "${comp}" in
+	lz4) lz4 -l -9 -c > "${out_file}" ;;
+	gzip) gzip -n -9 > "${out_file}" ;;
+	*) echo "ERROR: unsupported cpio compressor: ${comp}" >&2; exit 1 ;;
+esac
+CPIO_SH
 }
 
 sm8350_verify_busybox_aarch64() {
 	local bb_path="$1"
-	[ -f "${bb_path}" ] || { echo "ERROR: BUSYBOX not found: ${bb_path}" >&2; exit 1; }
+	local label="${2:-BUSYBOX}"
+	[ -f "${bb_path}" ] || { echo "ERROR: ${label} not found: ${bb_path}" >&2; exit 1; }
 	if command -v file >/dev/null 2>&1; then
 		local bb_desc
 		bb_desc="$(file -b "${bb_path}")"
 		case "${bb_desc}" in
 			*aarch64*|*ARM\ aarch64*) ;;
 			*)
-				echo "ERROR: BUSYBOX does not appear to be an aarch64 binary: ${bb_desc}" >&2
+				echo "ERROR: ${label} does not appear to be an aarch64 binary: ${bb_desc}" >&2
 				exit 1
 				;;
 		esac
 		case "${bb_desc}" in
-			*statically\ linked*) ;;
+			*statically\ linked*|*static-pie\ linked*) ;;
 			*)
-				echo "ERROR: BUSYBOX must be statically linked for initramfs: ${bb_desc}" >&2
+				echo "ERROR: ${label} must be statically linked for initramfs: ${bb_desc}" >&2
 				exit 1
 				;;
 		esac
@@ -95,33 +129,131 @@ sm8350_resolve_busybox_aarch64() {
 		return 0
 	fi
 
-	for tool in apt-get ar tar; do
-		if ! command -v "${tool}" >/dev/null 2>&1; then
-			echo "ERROR: ${tool} is required to fetch busybox-static:arm64 (or pass --busybox PATH)" >&2
+	mkdir -p "${OUT_DIR}/tools"
+	local deb_path="${BUSYBOX_DEB:-${HOME}/sm7635-build/busybox-static_1.37.0-7ubuntu1_arm64.deb}"
+	if [ -f "${deb_path}" ] && command -v dpkg-deb >/dev/null 2>&1; then
+		local extract_dir="${TMP_DIR}/busybox-deb"
+		mkdir -p "${extract_dir}"
+		dpkg-deb -x "${deb_path}" "${extract_dir}"
+		sm8350_verify_busybox_aarch64 "${extract_dir}/usr/bin/busybox" "busybox from ${deb_path}"
+		install -m 0755 "${extract_dir}/usr/bin/busybox" "${cached_bb}"
+		printf '%s\n' "${cached_bb}"
+		return 0
+	fi
+
+	if command -v apt-get >/dev/null 2>&1 && apt-cache show busybox-static:arm64 >/dev/null 2>&1; then
+		for tool in ar tar; do
+			command -v "${tool}" >/dev/null 2>&1 || {
+				echo "ERROR: ${tool} is required to extract busybox-static:arm64" >&2
+				exit 1
+			}
+		done
+		local fetch_dir="${TMP_DIR}/busybox-fetch"
+		mkdir -p "${fetch_dir}"
+		echo "Fetching busybox-static:arm64 via apt-get download..." >&2
+		(
+			cd "${fetch_dir}"
+			apt-get download busybox-static:arm64 >/dev/null
+			local deb_file
+			deb_file="$(find . -maxdepth 1 -name 'busybox-static_*_arm64.deb' | head -n 1)"
+			[ -n "${deb_file}" ] || { echo "ERROR: busybox-static arm64 .deb not downloaded" >&2; exit 1; }
+			ar x "${deb_file}"
+			local data_tar
+			data_tar="$(find . -maxdepth 1 -name 'data.tar.*' | head -n 1)"
+			[ -n "${data_tar}" ] || { echo "ERROR: data.tar.* missing from ${deb_file}" >&2; exit 1; }
+			tar -xf "${data_tar}" ./usr/bin/busybox
+		)
+		sm8350_verify_busybox_aarch64 "${fetch_dir}/usr/bin/busybox"
+		install -m 0755 "${fetch_dir}/usr/bin/busybox" "${cached_bb}"
+		printf '%s\n' "${cached_bb}"
+		return 0
+	fi
+
+	if command -v curl >/dev/null 2>&1 && command -v dpkg-deb >/dev/null 2>&1; then
+		local dl_dir="${TMP_DIR}/busybox-dl"
+		local bb_url="https://ports.ubuntu.com/ubuntu-ports/pool/main/b/busybox/busybox-static_1.37.0-7ubuntu1_arm64.deb"
+		local bb_sha="fcf50794faf920455895d7ef103d1c54b9ebf7f18d2e52982dbf3903b7769592"
+		mkdir -p "${dl_dir}"
+		echo "Downloading busybox-static arm64..." >&2
+		curl -fL --retry 3 --retry-delay 2 -o "${dl_dir}/busybox.deb" "${bb_url}"
+		printf '%s  %s\n' "${bb_sha}" "${dl_dir}/busybox.deb" | sha256sum -c - >/dev/null
+		dpkg-deb -x "${dl_dir}/busybox.deb" "${dl_dir}/root"
+		sm8350_verify_busybox_aarch64 "${dl_dir}/root/usr/bin/busybox"
+		install -m 0755 "${dl_dir}/root/usr/bin/busybox" "${cached_bb}"
+		printf '%s\n' "${cached_bb}"
+		return 0
+	fi
+
+	echo "ERROR: could not fetch or locate static aarch64 busybox (pass --busybox PATH)" >&2
+	exit 1
+}
+
+sm8350_resolve_dropbear_aarch64() {
+	if [ -n "${DROPBEAR_BIN:-}" ]; then
+		sm8350_verify_busybox_aarch64 "${DROPBEAR_BIN}" "DROPBEAR_BIN"
+		printf '%s\n' "${DROPBEAR_BIN}"
+		return 0
+	fi
+
+	local cached_db="${OUT_DIR}/tools/dropbear-aarch64"
+	if [ -x "${cached_db}" ]; then
+		sm8350_verify_busybox_aarch64 "${cached_db}" "cached dropbear"
+		printf '%s\n' "${cached_db}"
+		return 0
+	fi
+
+	local host_cached="${HOME}/sm7635-build/dropbear-2026.94-aarch64-static"
+	if [ -x "${host_cached}" ]; then
+		sm8350_verify_busybox_aarch64 "${host_cached}" "host dropbear"
+		mkdir -p "${OUT_DIR}/tools"
+		install -m 0755 "${host_cached}" "${cached_db}"
+		printf '%s\n' "${cached_db}"
+		return 0
+	fi
+
+	if ! command -v aarch64-linux-gnu-gcc >/dev/null 2>&1; then
+		echo "ERROR: aarch64-linux-gnu-gcc is required to build static dropbear (or pass --dropbear-bin / --dropbear-dir)" >&2
+		exit 1
+	fi
+
+	local tarball="${DROPBEAR_TARBALL:-${HOME}/sm7635-build/dropbear-2026.94.tar.bz2}"
+	local db_url="https://matt.ucc.asn.au/dropbear/releases/dropbear-2026.94.tar.bz2"
+	local db_sha="e098034a843699200c8c977a991fff73159735bf795d5f72ef672c41a6b1ae81"
+	if [ ! -f "${tarball}" ]; then
+		command -v curl >/dev/null 2>&1 || {
+			echo "ERROR: missing dropbear tarball ${tarball} and curl unavailable" >&2
 			exit 1
-		fi
-	done
+		}
+		mkdir -p "${TMP_DIR}/db-dl"
+		tarball="${TMP_DIR}/db-dl/dropbear-2026.94.tar.bz2"
+		echo "Downloading dropbear 2026.94..." >&2
+		curl -fL --retry 3 --retry-delay 2 -o "${tarball}" "${db_url}"
+	fi
+	printf '%s  %s\n' "${db_sha}" "${tarball}" | sha256sum -c - >/dev/null
 
-	local fetch_dir="${TMP_DIR}/busybox-fetch"
-	mkdir -p "${fetch_dir}" "${OUT_DIR}/tools"
-	echo "Fetching busybox-static:arm64 via apt-get download..." >&2
+	local db_src="${TMP_DIR}/db-build"
+	mkdir -p "${db_src}" "${OUT_DIR}/tools"
+	echo "Building key-only static arm64 Dropbear..." >&2
 	(
-		cd "${fetch_dir}"
-		apt-get download busybox-static:arm64 >/dev/null
-		local deb_file
-		deb_file="$(find . -maxdepth 1 -name 'busybox-static_*_arm64.deb' | head -n 1)"
-		[ -n "${deb_file}" ] || { echo "ERROR: busybox-static arm64 .deb not downloaded" >&2; exit 1; }
-		ar x "${deb_file}"
-		local data_tar
-		data_tar="$(find . -maxdepth 1 -name 'data.tar.*' | head -n 1)"
-		[ -n "${data_tar}" ] || { echo "ERROR: data.tar.* missing from ${deb_file}" >&2; exit 1; }
-		tar -xf "${data_tar}" ./usr/bin/busybox
+		cd "${db_src}"
+		tar -xjf "${tarball}" --strip-components=1
+		cat > localoptions.h <<'OPTIONS'
+#define DROPBEAR_SVR_PASSWORD_AUTH 0
+#define DROPBEAR_SVR_PAM_AUTH 0
+#define DROPBEAR_SVR_LOCALTCPFWD 0
+#define DROPBEAR_SVR_REMOTETCPFWD 0
+#define DROPBEAR_DSS 0
+#define DO_MOTD 0
+OPTIONS
+		CC=aarch64-linux-gnu-gcc ./configure --host=aarch64-linux-gnu \
+			--enable-static --disable-zlib --disable-syslog \
+			--disable-lastlog --disable-wtmp --disable-utmp \
+			--disable-pututline --disable-pututxline >/dev/null
+		make -j"${JOBS}" PROGRAMS=dropbear >/dev/null
 	)
-
-	local extracted_bb="${fetch_dir}/usr/bin/busybox"
-	sm8350_verify_busybox_aarch64 "${extracted_bb}"
-	install -m 0755 "${extracted_bb}" "${cached_bb}"
-	printf '%s\n' "${cached_bb}"
+	sm8350_verify_busybox_aarch64 "${db_src}/dropbear" "built dropbear"
+	install -m 0755 "${db_src}/dropbear" "${cached_db}"
+	printf '%s\n' "${cached_db}"
 }
 
 sm8350_build_reboot_bootloader_bin() {
@@ -190,23 +322,49 @@ EOF
 	sm8350_build_reboot_bootloader_bin "${stage}/sbin/reboot-bootloader"
 
 	if [ "${INSTALL_SUDO_SHIM:-0}" -eq 1 ]; then
-		mkdir -p "${stage}/usr/bin"
-		chmod 0755 "${stage}/usr" "${stage}/usr/bin"
+		mkdir -p "${stage}/usr/bin" "${stage}/etc/sudoers.d"
+		chmod 0755 "${stage}/usr" "${stage}/usr/bin" "${stage}/etc/sudoers.d"
+		cat <<'EOF' > "${stage}/etc/sudoers"
+root ALL=(ALL:ALL) NOPASSWD: ALL
+#includedir /etc/sudoers.d
+EOF
+		chmod 0440 "${stage}/etc/sudoers"
+		cat <<'EOF' > "${stage}/etc/sudoers.d/90-nopasswd"
+root ALL=(ALL:ALL) NOPASSWD: ALL
+EOF
+		chmod 0440 "${stage}/etc/sudoers.d/90-nopasswd"
 		cat <<'EOF' > "${stage}/usr/bin/sudo"
 #!/bin/sh
+set -eu
 if [ "$(id -u)" -ne 0 ]; then
 	echo "sudo: only root (uid 0) is supported in initramfs" >&2
 	exit 1
 fi
+target_user=""
+list_privs=0
 while [ "$#" -gt 0 ]; do
 	case "$1" in
-		-n|-E|-H|-S|-k|-K|-v|-l) shift ;;
-		-u|-g|-p|-C) shift 2 ;;
+		-n|-E|-H|-S|-k|-K|-v|-b) shift ;;
+		-l) list_privs=1; shift ;;
+		-u|-g|-p|-C)
+			[ "$#" -ge 2 ] || { echo "sudo: option $1 requires an argument" >&2; exit 2; }
+			[ "$1" = "-u" ] && target_user="$2"
+			shift 2
+			;;
 		--) shift; break ;;
 		-*) shift ;;
 		*) break ;;
 	esac
 done
+if [ -n "${target_user}" ] && [ "${target_user}" != "root" ] && [ "${target_user}" != "0" ]; then
+	echo "sudo: unknown user '${target_user}'" >&2
+	exit 1
+fi
+if [ "${list_privs}" -eq 1 ] && [ "$#" -eq 0 ]; then
+	echo "User root may run the following commands:"
+	echo "    (ALL : ALL) NOPASSWD: ALL"
+	exit 0
+fi
 [ "$#" -gt 0 ] || exit 0
 exec "$@"
 EOF
@@ -222,18 +380,40 @@ root:x:0:
 EOF
 	cat <<'EOF' > "${stage}/etc/shells"
 /bin/sh
+/bin/ash
 EOF
 
 	if [ -n "${DROPBEAR_DIR}" ]; then
 		[ -d "${DROPBEAR_DIR}" ] || { echo "ERROR: DROPBEAR_DIR not found: ${DROPBEAR_DIR}" >&2; exit 1; }
 		cp -a "${DROPBEAR_DIR}/." "${stage}/"
+	elif [ "${SSH_KEY_ONLY:-0}" -eq 1 ]; then
+		local dropbear_bin
+		dropbear_bin="$(sm8350_resolve_dropbear_aarch64)"
+		mkdir -p "${stage}/usr/sbin"
+		chmod 0755 "${stage}/usr" "${stage}/usr/sbin"
+		install -m 0755 "${dropbear_bin}" "${stage}/usr/sbin/dropbear"
+	fi
+
+	if [ -z "${SSH_AUTHORIZED_KEYS}" ] && [ "${SSH_KEY_ONLY:-0}" -eq 1 ]; then
+		for cand in \
+			"${HOME}/.ssh/id_ed25519.pub" \
+			"${HOME}/.ssh/id_rsa.pub" \
+			"${HOME}/.ssh/authorized_keys"; do
+			if [ -s "${cand}" ]; then
+				SSH_AUTHORIZED_KEYS="${cand}"
+				break
+			fi
+		done
 	fi
 
 	if [ -n "${SSH_AUTHORIZED_KEYS}" ]; then
-		[ -f "${SSH_AUTHORIZED_KEYS}" ] || { echo "ERROR: SSH_AUTHORIZED_KEYS not found: ${SSH_AUTHORIZED_KEYS}" >&2; exit 1; }
+		[ -s "${SSH_AUTHORIZED_KEYS}" ] || { echo "ERROR: SSH_AUTHORIZED_KEYS not found or empty: ${SSH_AUTHORIZED_KEYS}" >&2; exit 1; }
 		mkdir -p "${stage}/root/.ssh"
-		chmod 0700 "${stage}/root/.ssh"
+		chmod 0700 "${stage}/root" "${stage}/root/.ssh"
 		install -m 0600 "${SSH_AUTHORIZED_KEYS}" "${stage}/root/.ssh/authorized_keys"
+	elif [ "${SSH_KEY_ONLY:-0}" -eq 1 ]; then
+		echo "ERROR: key-only root SSH requires an SSH public key (pass --authorized-keys PATH)" >&2
+		exit 1
 	fi
 
 	local wd_param="${WATCHDOG_PARAM:-${DEVICE_NAME}_watchdog}"
@@ -441,10 +621,21 @@ if [ -x /usr/sbin/dropbear ] || [ -x /sbin/dropbear ]; then
 	[ -x /usr/sbin/dropbear ] && DB_BIN="/usr/sbin/dropbear"
 	mkdir -p /etc/dropbear
 	if [ -s /root/.ssh/authorized_keys ]; then
-		"\${DB_BIN}" -R -s -E -p 22 >/run/dropbear.log 2>&1 || true
+		DB_OPTS="-R -p 22"
+		if "\${DB_BIN}" -h 2>&1 | grep -q -- '^-s[[:space:]]'; then
+			DB_OPTS="\${DB_OPTS} -s"
+		fi
+		if "\${DB_BIN}" -h 2>&1 | grep -q -- '^-E[[:space:]]'; then
+			DB_OPTS="\${DB_OPTS} -E"
+		fi
+		"\${DB_BIN}" \${DB_OPTS} >/run/dropbear.log 2>&1 || true
 		log_msg "initramfs: dropbear started on 0.0.0.0:22 (key-only)"
 	elif [ "${ssh_key_only}" -eq 0 ]; then
-		"\${DB_BIN}" -R -B -E -p 172.16.42.1:22 >/run/dropbear.log 2>&1 || true
+		DB_OPTS="-R -B -p 172.16.42.1:22"
+		if "\${DB_BIN}" -h 2>&1 | grep -q -- '^-E[[:space:]]'; then
+			DB_OPTS="\${DB_OPTS} -E"
+		fi
+		"\${DB_BIN}" \${DB_OPTS} >/run/dropbear.log 2>&1 || true
 		log_msg "initramfs: dropbear started on 172.16.42.1:22"
 	else
 		log_msg "initramfs: dropbear skipped (key-only SSH requires /root/.ssh/authorized_keys)"
@@ -493,7 +684,7 @@ EOF
 		ln -s busybox "${stage}/bin/${applet}"
 	done
 
-	sm8350_build_deterministic_cpio "${stage}" "${out_cpio_lz4}" 1 lz4
+	sm8350_build_deterministic_cpio "${stage}" "${out_cpio_lz4}" 1 lz4 1
 }
 
 sm8350_prepare_vendor_ramdisk() {
