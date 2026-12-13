@@ -35,6 +35,7 @@ The base is vanilla Linux `v7.3.8` from kernel.org, imported without upstream hi
 | 🟢 | **OnePlus 9 Pro 5G** | LE2123 | Snapdragon 888 | `lemonadep` | [OnePlus 9 Pro status](Documentation/oneplus-lemonadep/STATUS.md) |
 | 🟡 | Sony Xperia 1 III | XQ-BC52 / XQ-BC62 | Snapdragon 888 | `sagami-pdx214` | Upstream device tree; not measured by Omnipha |
 | 🟡 | Sony Xperia 5 III | XQ-BQ52 / XQ-BQ62 | Snapdragon 888 | `sagami-pdx215` | Upstream device tree; not measured by Omnipha |
+| 🟡 | Xiaomi Mi 11 | M2011K2G | Snapdragon 888 | `venus` | [Mi 11 status](Documentation/xiaomi-venus/STATUS.md) |
 | ⚪ | OnePlus 9 | LE2113 / LE2115 | Snapdragon 888 | `lemonade` | Planned |
 
 Another phone on the same SoC mostly needs a device tree, not a new kernel. Own an SM8350 phone? [Open an issue](https://github.com/omnipha/linux-qualcomm-sm8350/issues) and help us test.

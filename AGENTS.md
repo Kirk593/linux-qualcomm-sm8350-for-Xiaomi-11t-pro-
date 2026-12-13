@@ -77,6 +77,17 @@ Facts per phone. Do not re-measure, use them. Add a block for each new phone.
 - The test unit runs OxygenOS 14 with USB debugging; adb is authorized to the `VMWARE007` host.
 - Stock DT sources: `phone-second-life` repository, `devices/mb016/devicetree/` (private).
 
+
+### Xiaomi Mi 11 · `venus`
+
+- Model `M2011K2G` (EEA/Global, `venus_eea`), SoC SM8350 (`lahaina`)
+- Bootloader unlocked 2026-12-13, reported by Mi Unlock. Fastboot cross-check still open.
+- Stock OS: Android 12, MIUI 13 `V13.0.8.0.SKBEUXM`, stock kernel `5.4.147-qgki`
+- Slots: A/B, active slot at measurement `_b`
+- Display: 1440x3200
+- No device tree and no mainline boot yet. Everything is unmeasured.
+- Stock DT sources: `phone-second-life` repository, `devices/mb015/` (private).
+
 ## Where things live
 
 | What | Where |
