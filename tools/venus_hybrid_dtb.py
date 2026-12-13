@@ -194,6 +194,14 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t\t\tbias-disable;
 \t\t\t\tphandle = <0x74f>;
 \t\t\t};
+
+\t\t\tqup-i2c13-default-ml-state {
+\t\t\t\tpins = "gpio0", "gpio1";
+\t\t\t\tfunction = "qup13";
+\t\t\t\tdrive-strength = <2>;
+\t\t\t\tbias-pull-up;
+\t\t\t\tphandle = <0x7c0>;
+\t\t\t};
 """
 
     def _tlmm(blk: str) -> str:
@@ -258,8 +266,8 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
     gcc_new = """\t\tqcom,gcc@100000 {
 \t\t\tcompatible = "qcom,gcc-sm8350";
 \t\t\treg = <0x100000 0x1f0000>;
-\t\t\tclocks = <0x701 0x00 0x3ba 0x731 0x00 0x731 0x01 0x731 0x02>;
-\t\t\tclock-names = "bi_tcxo", "sleep_clk", "ufs_phy_rx_symbol_0_clk", "ufs_phy_rx_symbol_1_clk", "ufs_phy_tx_symbol_0_clk";
+\t\t\tclocks = <0x701 0x00 0x3ba 0x731 0x00 0x731 0x01 0x731 0x02 0x721 0x00>;
+\t\t\tclock-names = "bi_tcxo", "sleep_clk", "ufs_phy_rx_symbol_0_clk", "ufs_phy_rx_symbol_1_clk", "ufs_phy_tx_symbol_0_clk", "usb3_phy_wrapper_gcc_usb30_pipe_clk";
 \t\t\t#clock-cells = <0x01>;
 \t\t\t#reset-cells = <0x01>;
 \t\t\t#power-domain-cells = <0x01>;
@@ -429,6 +437,14 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t\t\t\tphandle = <0x70c>;
 \t\t\t\t};
 
+\t\t\t\tldo1 {
+\t\t\t\t\tregulator-name = "vreg_l1b_0p88";
+\t\t\t\t\tregulator-min-microvolt = <912000>;
+\t\t\t\t\tregulator-max-microvolt = <920000>;
+\t\t\t\t\tregulator-initial-mode = <3>;
+\t\t\t\t\tphandle = <0x711>;
+\t\t\t\t};
+
 \t\t\t\tldo2 {
 \t\t\t\t\tregulator-name = "vreg_l2b_3p07";
 \t\t\t\t\tregulator-min-microvolt = <3072000>;
@@ -558,6 +574,9 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
         "/soc/ssphy@88e8000",
         "/soc/ufshc@1d84000",
         "/soc/ufsphy_mem@1d87000",
+        "/soc/qcom,lpass@17300000",
+        "/soc/qcom,gpi-dma@a00000",
+        "/soc/qcom,qupv3_1_geni_se@ac0000",
         "/soc/qcom,kgsl-iommu@3da0000",
         "/soc/qcom,gmu@3d69000",
         "/soc/qcom,mdss_mdp@ae00000",
@@ -589,14 +608,153 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
         except KeyError:
             pass
 
-    # Disable stock ssusb@a600000 and glink nodes without deleting children
-    # referenced by dtbo_b[31] (e.g. battery_charger, spmi_glink_debug).
-    for path in ("/soc/ssusb@a600000", "/soc/qcom,pmic_glink_log", "/soc/qcom,pmic_glink"):
+    # Disable stock ssusb@a600000 and glink log node without deleting children
+    # referenced by dtbo_b[31] (e.g. spmi_glink_debug).
+    for path in ("/soc/ssusb@a600000", "/soc/qcom,pmic_glink_log"):
         try:
             dts = replace_node_body(
                 dts,
                 path,
                 lambda b: set_prop(b, "status", '\t\t\tstatus = "disabled";'),
+            )
+        except KeyError:
+            pass
+
+    # Disable stock i2c@a94000 without dropping child nodes referenced by
+    # dtbo_b[31] (fsa4480@42, pm8008i/j), and strip compatible so dtbo_b[31]
+    # status = "ok" cannot bind a duplicate geni-i2c driver alongside i2c-ml@a94000.
+    dts = replace_node_body(
+        dts,
+        "/soc/i2c@a94000",
+        lambda b: del_prop(set_prop(b, "status", '\t\t\tstatus = "disabled";'), "compatible"),
+    )
+
+    # Replace downstream /soc/qcom,pmic_glink with mainline SM8350 pmic-glink +
+    # usb-c-connector wired to usb@a600000 (role-switch), phy-ml@88e8000
+    # (orientation-switch), and fsa4480 typec-mux@42 (SBU/orientation switch).
+    # Keep legacy child phandles (0xed/0xf0/0x29d) under a disabled sibling and
+    # repoint /__symbols__ so dtbo_b[31] overlays do not pollute mainline pmic-glink.
+    pmic_glink_ml = """\t\tqcom,pmic_glink {
+\t\t\tcompatible = "qcom,sm8350-pmic-glink", "qcom,pmic-glink";
+\t\t\t#address-cells = <1>;
+\t\t\t#size-cells = <0>;
+\t\t\torientation-gpios = <0x90 81 0>;
+
+\t\t\tconnector@0 {
+\t\t\t\tcompatible = "usb-c-connector";
+\t\t\t\treg = <0>;
+\t\t\t\tpower-role = "dual";
+\t\t\t\tdata-role = "dual";
+
+\t\t\t\tports {
+\t\t\t\t\t#address-cells = <1>;
+\t\t\t\t\t#size-cells = <0>;
+
+\t\t\t\t\tport@0 {
+\t\t\t\t\t\treg = <0>;
+
+\t\t\t\t\t\tendpoint {
+\t\t\t\t\t\t\tremote-endpoint = <0x722>;
+\t\t\t\t\t\t\tphandle = <0x724>;
+\t\t\t\t\t\t};
+\t\t\t\t\t};
+
+\t\t\t\t\tport@1 {
+\t\t\t\t\t\treg = <1>;
+
+\t\t\t\t\t\tendpoint {
+\t\t\t\t\t\t\tremote-endpoint = <0x723>;
+\t\t\t\t\t\t\tphandle = <0x725>;
+\t\t\t\t\t\t};
+\t\t\t\t\t};
+
+\t\t\t\t\tport@2 {
+\t\t\t\t\t\treg = <2>;
+
+\t\t\t\t\t\tendpoint {
+\t\t\t\t\t\t\tremote-endpoint = <0x729>;
+\t\t\t\t\t\t\tphandle = <0x728>;
+\t\t\t\t\t\t};
+\t\t\t\t\t};
+\t\t\t\t};
+\t\t\t};
+\t\t};
+
+\t\tqcom,pmic_glink_legacy_stubs {
+\t\t\tstatus = "disabled";
+
+\t\t\tqcom,battery_charger {
+\t\t\t\tstatus = "disabled";
+\t\t\t\tphandle = <0xed>;
+\t\t\t};
+
+\t\t\tqcom,ucsi {
+\t\t\t\tstatus = "disabled";
+
+\t\t\t\tport {
+\t\t\t\t\tendpoint {
+\t\t\t\t\t\tphandle = <0xf0>;
+\t\t\t\t\t};
+\t\t\t\t};
+\t\t\t};
+
+\t\t\tqcom,altmode {
+\t\t\t\tstatus = "disabled";
+\t\t\t\t#altmode-cells = <0x01>;
+\t\t\t\tphandle = <0x29d>;
+\t\t\t};
+\t\t};"""
+    dts = replace_node(dts, "/soc/qcom,pmic_glink", pmic_glink_ml)
+
+    def _pmic_glink_syms(blk: str) -> str:
+        return (
+            blk.replace(
+                '"/soc/qcom,pmic_glink/qcom,battery_charger"',
+                '"/soc/qcom,pmic_glink_legacy_stubs/qcom,battery_charger"',
+            )
+            .replace(
+                '"/soc/qcom,pmic_glink/qcom,ucsi/port/endpoint"',
+                '"/soc/qcom,pmic_glink_legacy_stubs/qcom,ucsi/port/endpoint"',
+            )
+            .replace(
+                '"/soc/qcom,pmic_glink/qcom,altmode"',
+                '"/soc/qcom,pmic_glink_legacy_stubs/qcom,altmode"',
+            )
+        )
+
+    dts = replace_node_body(dts, "/__symbols__", _pmic_glink_syms)
+
+    # Convert /soc/qcom,qmp-aop@c300000 (phandle 0x2d) to mainline qcom,sm8350-aoss-qmp
+    # so ADSP remoteproc (qcom_q6v5_pas) can signal load-state via AOSS QMP, and strip
+    # stale mboxes/mbox-names on unbound downstream QMP consumers (#77 pattern).
+    def _aoss_qmp(blk: str) -> str:
+        blk = set_prop(blk, "compatible", '\t\t\tcompatible = "qcom,sm8350-aoss-qmp", "qcom,aoss-qmp";')
+        blk = set_prop(blk, "#clock-cells", "\t\t\t#clock-cells = <0>;")
+        for p in ("mbox-names", "reg-names", "label", "qcom,early-boot", "priority", "mbox-desc-offset", "#mbox-cells"):
+            blk = del_prop(blk, p)
+        return blk
+
+    dts = replace_node_body(dts, "/soc/qcom,qmp-aop@c300000", _aoss_qmp)
+
+    for qmp_consumer in (
+        "/soc/qcom,aopclk",
+        "/soc/aop-msg-client",
+        "/soc/qcom,cpu4-cpu-ddr-qoslat",
+        "/soc/qcom,cpu7-cpu-ddr-qoslatfloor",
+        "/soc/qcom,mss@8a800000",
+        "/soc/qcom,lpass@17300000",
+        "/soc/qcom,ipa@1e00000",
+        "/soc/qcom,ssc@5c00000",
+        "/soc/qcom,spss@1880000",
+        "/soc/ddr-stats@c300000",
+        "/soc/sys-pm-vx@c320000",
+        "/soc/qcom,kgsl-ddr-qos",
+    ):
+        try:
+            dts = replace_node_body(
+                dts,
+                qmp_consumer,
+                lambda b: del_prop(del_prop(b, "mboxes"), "mbox-names"),
             )
         except KeyError:
             pass
@@ -891,6 +1049,45 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t\tphandle = <0x720>;
 \t\t};
 
+\t\tphy-ml@88e8000 {
+\t\t\tcompatible = "qcom,sm8350-qmp-usb3-dp-phy";
+\t\t\treg = <0x88e8000 0x3000>;
+\t\t\tstatus = "okay";
+\t\t\tclocks = <0x2e 187 0x701 0x00 0x2e 189 0x2e 190>;
+\t\t\tclock-names = "aux", "ref", "com_aux", "usb3_pipe";
+\t\t\tresets = <0x2e 28 0x2e 30>;
+\t\t\treset-names = "phy", "common";
+\t\t\tvdda-phy-supply = <0x711>;
+\t\t\tvdda-pll-supply = <0x716>;
+\t\t\t#clock-cells = <0x01>;
+\t\t\t#phy-cells = <0x01>;
+\t\t\torientation-switch;
+\t\t\tphandle = <0x721>;
+
+\t\t\tports {
+\t\t\t\t#address-cells = <1>;
+\t\t\t\t#size-cells = <0>;
+
+\t\t\t\tport@0 {
+\t\t\t\t\treg = <0>;
+
+\t\t\t\t\tendpoint {
+\t\t\t\t\t\tremote-endpoint = <0x725>;
+\t\t\t\t\t\tphandle = <0x723>;
+\t\t\t\t\t};
+\t\t\t\t};
+
+\t\t\t\tport@1 {
+\t\t\t\t\treg = <1>;
+
+\t\t\t\t\tendpoint {
+\t\t\t\t\t\tremote-endpoint = <0x726>;
+\t\t\t\t\t\tphandle = <0x727>;
+\t\t\t\t\t};
+\t\t\t\t};
+\t\t\t};
+\t\t};
+
 \t\tusb-ml@a6f8800 {
 \t\t\tcompatible = "qcom,sm8350-dwc3", "qcom,dwc3";
 \t\t\treg = <0xa6f8800 0x400>;
@@ -898,7 +1095,6 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t\t#address-cells = <0x01>;
 \t\t\t#size-cells = <0x01>;
 \t\t\tranges;
-\t\t\tqcom,select-utmi-as-pipe-clk;
 \t\t\tclocks = <0x2e 23 0x2e 173 0x2e 18 0x2e 179 0x2e 176>;
 \t\t\tclock-names = "cfg_noc", "core", "iface", "sleep", "mock_utmi";
 \t\t\tassigned-clocks = <0x2e 176 0x2e 173>;
@@ -907,21 +1103,127 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t\tinterrupt-names = "pwr_event", "hs_phy_irq", "dp_hs_phy_irq", "dm_hs_phy_irq", "ss_phy_irq";
 \t\t\tpower-domains = <0x2e 4>;
 \t\t\tresets = <0x2e 26>;
+\t\t\tinterconnects = <0x8d 5 0 0x8a 1 0 0x8e 2 0 0x8f 44 0>;
+\t\t\tinterconnect-names = "usb-ddr", "apps-usb";
 
 \t\t\tusb@a600000 {
 \t\t\t\tcompatible = "snps,dwc3";
 \t\t\t\treg = <0xa600000 0xe000>;
 \t\t\t\tinterrupts = <0 133 4>;
 \t\t\t\tiommus = <0x28 0 0>;
-\t\t\t\tdr_mode = "peripheral";
-\t\t\t\tmaximum-speed = "high-speed";
-\t\t\t\tphys = <0x720>;
-\t\t\t\tphy-names = "usb2-phy";
+\t\t\t\tdr_mode = "otg";
+\t\t\t\tusb-role-switch;
+\t\t\t\trole-switch-default-mode = "peripheral";
+\t\t\t\tmaximum-speed = "super-speed";
+\t\t\t\tphys = <0x720>, <0x721 0>;
+\t\t\t\tphy-names = "usb2-phy", "usb3-phy";
 \t\t\t\tsnps,dis_u2_susphy_quirk;
 \t\t\t\tsnps,dis_u3_susphy_quirk;
 \t\t\t\tsnps,dis_enblslpm_quirk;
 \t\t\t\tsnps,dis-u1-entry-quirk;
 \t\t\t\tsnps,dis-u2-entry-quirk;
+
+\t\t\t\tports {
+\t\t\t\t\t#address-cells = <1>;
+\t\t\t\t\t#size-cells = <0>;
+
+\t\t\t\t\tport@0 {
+\t\t\t\t\t\treg = <0>;
+
+\t\t\t\t\t\tendpoint {
+\t\t\t\t\t\t\tremote-endpoint = <0x724>;
+\t\t\t\t\t\t\tphandle = <0x722>;
+\t\t\t\t\t\t};
+\t\t\t\t\t};
+
+\t\t\t\t\tport@1 {
+\t\t\t\t\t\treg = <1>;
+
+\t\t\t\t\t\tendpoint {
+\t\t\t\t\t\t\tremote-endpoint = <0x727>;
+\t\t\t\t\t\t\tphandle = <0x726>;
+\t\t\t\t\t\t};
+\t\t\t\t\t};
+\t\t\t\t};
+\t\t\t};
+\t\t};
+
+\t\tdma-controller-ml@a00000 {
+\t\t\tcompatible = "qcom,sm8350-gpi-dma", "qcom,sm6350-gpi-dma";
+\t\t\t#dma-cells = <3>;
+\t\t\treg = <0xa00000 0x60000>;
+\t\t\tinterrupts = <0 279 4 0 280 4 0 281 4 0 282 4 0 283 4 0 284 4 0 293 4 0 294 4 0 295 4 0 296 4 0 297 4 0 298 4>;
+\t\t\tdma-channels = <12>;
+\t\t\tdma-channel-mask = <0xff>;
+\t\t\tiommus = <0x28 0x56 0>;
+\t\t\tstatus = "okay";
+\t\t\tphandle = <0x7c1>;
+\t\t};
+
+\t\tgeniqup-ml@ac0000 {
+\t\t\tcompatible = "qcom,geni-se-qup";
+\t\t\treg = <0xac0000 0x6000>;
+\t\t\tclock-names = "m-ahb", "s-ahb";
+\t\t\tclocks = <0x2e 123 0x2e 124>;
+\t\t\tiommus = <0x28 0x43 0>;
+\t\t\t#address-cells = <1>;
+\t\t\t#size-cells = <1>;
+\t\t\tranges;
+\t\t\tstatus = "okay";
+
+\t\t\ti2c-ml@a94000 {
+\t\t\t\tcompatible = "qcom,geni-i2c";
+\t\t\t\treg = <0xa94000 0x4000>;
+\t\t\t\tclock-names = "se";
+\t\t\t\tclocks = <0x2e 105>;
+\t\t\t\tpinctrl-names = "default";
+\t\t\t\tpinctrl-0 = <0x7c0>;
+\t\t\t\tinterrupts = <0 358 4>;
+\t\t\t\tdmas = <0x7c1 0 5 3 0x7c1 1 5 3>;
+\t\t\t\tdma-names = "tx", "rx";
+\t\t\t\tclock-frequency = <400000>;
+\t\t\t\t#address-cells = <1>;
+\t\t\t\t#size-cells = <0>;
+\t\t\t\tstatus = "okay";
+
+\t\t\t\ttypec-mux@42 {
+\t\t\t\t\tcompatible = "fcs,fsa4480";
+\t\t\t\t\treg = <0x42>;
+\t\t\t\t\tvcc-supply = <0x71c>;
+\t\t\t\t\tmode-switch;
+\t\t\t\t\torientation-switch;
+
+\t\t\t\t\tport {
+\t\t\t\t\t\tendpoint {
+\t\t\t\t\t\t\tremote-endpoint = <0x728>;
+\t\t\t\t\t\t\tphandle = <0x729>;
+\t\t\t\t\t\t};
+\t\t\t\t\t};
+\t\t\t\t};
+\t\t\t};
+\t\t};
+
+\t\tremoteproc-ml@3000000 {
+\t\t\tcompatible = "qcom,sm8350-adsp-pas";
+\t\t\treg = <0x3000000 0x10000>;
+\t\t\tinterrupts-extended = <0x29 6 1 0xbd 0 1 0xbd 1 1 0xbd 2 1 0xbd 3 1>;
+\t\t\tinterrupt-names = "wdog", "fatal", "ready", "handover", "stop-ack";
+\t\t\tclocks = <0x701 0>;
+\t\t\tclock-names = "xo";
+\t\t\tpower-domains = <0x702 4 0x702 5>;
+\t\t\tpower-domain-names = "lcx", "lmx";
+\t\t\tmemory-region = <0xbc>;
+\t\t\tqcom,qmp = <0x2d>;
+\t\t\tqcom,smem-states = <0xbe 0>;
+\t\t\tqcom,smem-state-names = "stop";
+\t\t\tfirmware-name = "qcom/sm8350/adsp.mdt";
+\t\t\tstatus = "okay";
+
+\t\t\tglink-edge {
+\t\t\t\tinterrupts-extended = <0x2a 3 0 1>;
+\t\t\t\tmboxes = <0x2a 3 0>;
+\t\t\t\tlabel = "lpass";
+\t\t\t\tqcom,remote-pid = <2>;
 \t\t\t};
 \t\t};
 

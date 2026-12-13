@@ -1,0 +1,83 @@
+#!/bin/sh
+# SPDX-License-Identifier: BSD-3-Clause
+#
+# Start Qualcomm ADSP remoteproc and PMIC GLINK / UCSI / altmode on
+# Xiaomi Mi 11 (M2011K2G, venus, SM8350) persistent rootfs after USB gadget
+# and SSH are up, then recover the USB-C gadget after stock ADSP charger_pd
+# runs PM8350B BC1.2/APSD.
+
+set -eu
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+if [ ! -d /sys/kernel/config/usb_gadget ]; then
+	mount -t configfs configfs /sys/kernel/config 2>/dev/null || true
+fi
+
+if [ -d /sys/class/net/usb0 ]; then
+	ip addr replace 172.16.42.1/24 dev usb0 2>/dev/null || true
+	ip link set dev usb0 up 2>/dev/null || true
+fi
+
+# Ensure Type-C SBU mux, PD mapper, and GLINK transport are ready before ADSP boots
+# so msm/adsp/charger_pd resolves immediately once ADSP comes online.
+modprobe fsa4480 >/dev/null 2>&1 || true
+modprobe qcom_pd_mapper >/dev/null 2>&1 || true
+modprobe qcom_glink_smem >/dev/null 2>&1 || true
+modprobe qcom_q6v5_pas >/dev/null 2>&1 || true
+
+w=0
+while [ "${w}" -lt 20 ]; do
+	found=0
+	for r in /sys/class/remoteproc/remoteproc*; do
+		[ -r "${r}/name" ] || continue
+		if [ "$(cat "${r}/name")" = "adsp" ]; then
+			found=1
+			break
+		fi
+	done
+	[ "${found}" = "1" ] && break
+	sleep 0.5
+	w=$((w + 1))
+done
+
+adsp_up=0
+for r in /sys/class/remoteproc/remoteproc*; do
+	[ -r "${r}/name" ] || continue
+	if [ "$(cat "${r}/name")" = "adsp" ]; then
+		if [ "$(cat "${r}/state")" != "running" ]; then
+			echo start > "${r}/state" 2>/dev/null || true
+		fi
+		adsp_up=1
+	fi
+done
+
+w=0
+while [ "${w}" -lt 20 ]; do
+	adsp_ok=0
+	for r in /sys/class/remoteproc/remoteproc*; do
+		[ -r "${r}/name" ] || continue
+		if [ "$(cat "${r}/name")" = "adsp" ] && [ "$(cat "${r}/state")" = "running" ]; then
+			adsp_ok=1
+		fi
+	done
+	[ "${adsp_ok}" = "1" ] && break
+	sleep 0.5
+	w=$((w + 1))
+done
+
+# Ensure PMIC GLINK, UCSI, and Type-C altmode modules are loaded once ADSP is up.
+modprobe qcom_pmic_glink >/dev/null 2>&1 || true
+modprobe ucsi_glink >/dev/null 2>&1 || true
+modprobe pmic_glink_altmode >/dev/null 2>&1 || true
+
+# Stock ADSP charger_pd runs PM8350B BC1.2/APSD ~1.5 s after ADSP start,
+# dropping the USB-C gadget link until DWC3/HS-PHY is rebound (#24, #67).
+if [ "${adsp_up}" = "1" ] && [ -x /usr/local/sbin/venus-adsp-usb-recover.sh ]; then
+	ADSP_SETTLE_S=4 /usr/local/sbin/venus-adsp-usb-recover.sh >/run/adsp-usb-recover.log 2>&1 || true
+	if [ -d /sys/class/net/usb0 ]; then
+		ip addr replace 172.16.42.1/24 dev usb0 2>/dev/null || true
+		ip link set dev usb0 up 2>/dev/null || true
+	fi
+fi
+
+exit 0
