@@ -159,3 +159,35 @@ Measured on unit `M2011K2G` (`VMWARE006`, `boot_id` `138e80bb-38ff-4d5b-809a-c5a
 - **Backlight & panel DCS readback (`/sys/class/backlight/ae94000.dsi.0`, `type=raw`, `max_brightness=2047`):**
   - Stepping `brightness` across `64`, `128`, `276`, `512`, `1024`, `2047`, `0`, `276` updated `actual_brightness` identically and read back via `panel_state` (`MIPI_DCS_GET_POWER_MODE` / `GET_CONTROL_DISPLAY` / big-endian `GET_DISPLAY_BRIGHTNESS`): `rddpm=0x9c(1)`, `rdctrld=0x20(1)`, `rddisbv=0x0040(64)`, `0x0080(128)`, `0x0114(276)`, `0x0200(512)`, `0x0400(1024)`, `0x07ff(2047)`, `0x0000(0)`, and restored `0x0114(276)`.
   - `bl_power=4` -> `rddisbv=0x0000(0,2)` (`saved_bl=276`); `bl_power=0` restored `rddisbv=0x0114(276,2)`.
+
+## Adreno 660 GPU & GMU (`M2011K2G`, `7.3.8-g0f3fe922d8c7`, `2026-12-13`, Issue `#66`)
+
+Measured on unit `M2011K2G` (`VMWARE006`, `boot_id` `07fbb3aa-c912-4c36-8b17-7b1c29c477fc`) running `7.3.8-g0f3fe922d8c7` (commit `0f3fe922d`, `2026-12-13`, OTA-updated onto slot `_b` `/dev/sde38` and `/dev/sde50` with `/lib/modules/7.3.8-g0f3fe922d8c7`, verified by `/usr/local/sbin/venus-ufs-verify`, `/proc/sys/kernel/tainted` = `0`, `0` failed systemd units, `/run/boot-ok` present):
+
+- **Artifact SHA-256 (`out/dist-venus/SHA256SUMS`):**
+  - `Image`: `adf842e9d5b454de55aa116fdcaff7000cbe7746821b2ebd657cab3a415db498`
+  - `sm8350-xiaomi-venus.dtb` (hybrid, `436,672` B): `64b601876b34954e517300a08a02014938d3f3eee14d36ece9b2fd16187c1895`
+  - `sm8350-xiaomi-venus.dtb` (standalone `W=1`): `9a99409950ffa4ae741ec457597d2a6979edb28a5bff6c03c84b10bba011d189`
+  - `boot.img` (`23,199,744` B): `d4cc15229769f400ee631bec924ac1f7efce2acbd6fb96b2c4b75cfed5e361f7`
+  - `vendor_boot.img` (`100,663,296` B, `dtb#0` padded `436,672 -> 476,052` B): `4453303326eb617f47a108387112c8fd1de4586b18aeb4a2f403c532109f8240`
+  - `modules.tar.gz`: `f60050fce6c368e17d24dc3ef290a993b242c6f3bc892f6b29507c245c406f35`
+  - Host `python3 -m unittest -v tools.test_venus_hybrid_dtb` passed (`1/1` OK, including `fdtoverlay` merge with stock `dtbo_b[31]`).
+- **DT wiring & firmware staging (outside git):**
+  - `arch/arm64/boot/dts/qcom/sm8350-xiaomi-venus.dts`: enabled `&gpu` and set `&gpu_zap_shader` `firmware-name = "qcom/sm8350/a660_zap.mbn"`, matching `pil_gpu_mem: memory@8e71a000` (`0x2000` B) and `&removed_mem` (`0xd8800000`, `0x8200000` B).
+  - `tools/venus_hybrid_dtb.py`: replaced stock `qcom,gpucc@3d90000` (`phandle <0x32>`), `kgsl-smmu@3da0000` (`iommu@3da0000`, `phandle <0xea>`), and `qcom,kgsl-3d0@3d00000` (`gmu@3d6a000` + `gpu@3d00000`, `phandle <0x71>`, `zap-shader` `memory-region = <0x296>`) with mainline SM8350 nodes, updated `/__symbols__` (`msm_gpu`, `kgsl_smmu`), wired `gpu-top-thermal` / `gpu-bottom-thermal` to `<0x71 0xffffffff 0xffffffff>`, and pre-disabled legacy `qcom,kgsl-iommu@3da0000` and `qcom,gmu@3d69000`.
+  - Staged `venus`-signed firmware from `vendor_b/firmware/` (inside `super` `/dev/sda29`, mounted read-only) into rootfs `/lib/firmware/qcom/`: `a660_gmu.bin` (`55,256` B), `a660_sqe.fw` (`40,496` B), and `sm8350/a660_zap.mbn` (`14,264` B, plus `.mdt`/`.b00..b02`).
+- **Kernel probe, GMU, SMMU & thermal cooling:**
+  - `OF: reserved mem: 0x000000008e71a000..0x000000008e71bfff (8 KiB) nomap non-reusable pil_gpu_region@8e71a000`.
+  - `arm-smmu 3da0000.iommu` (`Stage-1: 48-bit VA -> 36-bit IPA`, `7` context banks, `preserved 0 boot mappings`) added `3d6a000.gmu` (IOMMU group `1`) and `3d00000.gpu` (IOMMU group `2`).
+  - `msm_dpu ae01000.display-controller: bound 3d00000.gpu (ops a3xx_ops)` at `0.806883 s`; first DRM open loaded `qcom/a660_sqe.fw`, `qcom/a660_gmu.bin`, and `qcom/sm8350/a660_zap.mbn`, logging `[drm] Loaded GMU firmware v3.1.8` at `9.865791 s`.
+  - `/sys/kernel/debug/dri/1/gpu`: `gpu-initialized: 1`, `revision: 660 (06060001)`, `rbbm-status: 0x00000000`, `last-fence == retired-fence` (`2435`), `rptr == wptr` (`11`).
+  - `cooling_device3` (`devfreq-3d00000.gpu`, `max_state=9`, `cur_state=0`) bound cleanly to `thermal_zone16` (`gpu-top-thermal`, `32.5 °C`) and `thermal_zone17` (`gpu-bottom-thermal`, `32.2 °C`).
+- **`devfreq` OPP enumeration & scaling (`/sys/class/devfreq/3d00000.gpu`):**
+  - `available_governors`: `userspace simple_ondemand`; all `10` SM8350 OPPs (`315`, `379`, `443`, `491`, `540`, `608`, `676`, `738`, `778`, `840` MHz) stepped cleanly via `userspace` governor with `cur_freq == req` (`10/10`).
+  - Under `simple_ondemand` during rendering tests, `trans_stat` recorded `21` dynamic transitions across `[315, 443, 676, 840]` MHz (`9,892 ms` at `315 MHz`, `36 ms` at `443 MHz`, `272 ms` at `676 MHz`, `520 ms` at `840 MHz`).
+- **Mesa `freedreno` `FD660` rendering, Wayland `keel` & error checks:**
+  - `eglinfo.aarch64-linux-gnu -B` (GBM, Wayland, Surfaceless, Device `#0`): `EGL API version: 1.5` (`Mesa Project`), `OpenGL core profile vendor: freedreno`, `renderer: FD660`, `OpenGL 4.6 (Core Profile) Mesa 25.0.7-2+deb13u1`, `OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1` (`GLSL ES 3.20`). Vulkan ICD (`mesa-vulkan-drivers`) is not installed on the Debian `trixie` rootfs (`/usr/share/vulkan/icd.d` empty), so Vulkan was not tested.
+  - `keel` (`495`, `deck.service.d/10-venus-deps.conf` without `WLR_RENDERER=pixman`) runs hardware `GLES2` (`freedreno` `FD660`, `OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1`) on `DSI-1` (`1440×3200 @ 120.000 Hz`).
+  - `es2gears_wayland.aarch64-linux-gnu` inside the live `keel` Wayland session rendered `500 frames in 5.0 seconds = 99.940 FPS`.
+  - Standalone GBM + `EGL 1.5` + `OpenGL ES 3.2` (`renderD128`) 48-iter Julia-set shader benchmark (`1440×3200`) rendered `300` frames in `0.330 s` (**`909.36 FPS`**, center pixel `RGBA=(127,238,17,255)`, `glErr=0x0`).
+  - `GICv3 332 gpu-irq` incremented `502 -> 2300` (`+1798`), `total_smmu_faults=0` across all `arm-smmu` IRQs, and `0` GPU hangs/faults/context faults in `dmesg`.
