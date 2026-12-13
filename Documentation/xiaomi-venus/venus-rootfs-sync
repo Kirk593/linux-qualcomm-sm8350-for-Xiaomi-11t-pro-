@@ -400,9 +400,6 @@ EOF
 After=seatd.service venus-early-setup.service systemd-user-sessions.service
 Requires=user-runtime-dir@1000.service
 After=user-runtime-dir@1000.service
-
-[Service]
-Environment=WLR_RENDERER=pixman
 EOF
 	chmod 0644 "${ROOT}/etc/systemd/system/deck.service.d/10-venus-deps.conf"
 

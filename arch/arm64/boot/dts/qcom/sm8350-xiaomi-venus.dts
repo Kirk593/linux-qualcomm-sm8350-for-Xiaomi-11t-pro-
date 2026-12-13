@@ -559,6 +559,14 @@
 	linux,code = <KEY_VOLUMEDOWN>;
 };
 
+&gpu {
+	status = "okay";
+};
+
+&gpu_zap_shader {
+	firmware-name = "qcom/sm8350/a660_zap.mbn";
+};
+
 &mdss {
 	status = "okay";
 };

@@ -281,6 +281,19 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t};"""
     dts = replace_node(dts, "/soc/qcom,dispcc@af00000", dispcc_new)
 
+    # 7a1. gpucc@3d90000 (phandle 0x32): mainline qcom,sm8350-gpucc.
+    gpucc_new = """\t\tqcom,gpucc@3d90000 {
+\t\t\tcompatible = "qcom,sm8350-gpucc";
+\t\t\treg = <0x3d90000 0x9000>;
+\t\t\tclocks = <0x701 0x00 0x2e 39 0x2e 40>;
+\t\t\tclock-names = "bi_tcxo", "gcc_gpu_gpll0_clk_src", "gcc_gpu_gpll0_div_clk_src";
+\t\t\t#clock-cells = <0x01>;
+\t\t\t#reset-cells = <0x01>;
+\t\t\t#power-domain-cells = <0x01>;
+\t\t\tphandle = <0x32>;
+\t\t};"""
+    dts = replace_node(dts, "/soc/qcom,gpucc@3d90000", gpucc_new)
+
     # 7a2. refgen-regulator@88e7000 (phandle 0xde): mainline qcom,sm8350-refgen-regulator.
     def _refgen(blk: str) -> str:
         blk = set_prop(
@@ -545,8 +558,6 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
         "/soc/ssphy@88e8000",
         "/soc/ufshc@1d84000",
         "/soc/ufsphy_mem@1d87000",
-        "/soc/qcom,kgsl-3d0@3d00000",
-        "/soc/kgsl-smmu@3da0000",
         "/soc/qcom,kgsl-iommu@3da0000",
         "/soc/qcom,gmu@3d69000",
         "/soc/qcom,mdss_mdp@ae00000",
@@ -1097,6 +1108,92 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
     dts = insert_before_node(dts, "/soc/ssusb@a600000", usb_ml_nodes)
     dts = insert_before_node(dts, "/soc/qcom,mdss_mdp@ae00000", mdss_ml_nodes)
 
+    # 11b. Mainline Adreno 660 GPU (phandle 0x71), GMU (0x7b0), and Adreno SMMU (0xea).
+    #      Preserves stock pil_gpu_mem phandle <0x296> (0x8e71a000) and msm_gpu <0x71>.
+    adreno_smmu_ml = """\t\tiommu@3da0000 {
+\t\t\tcompatible = "qcom,sm8350-smmu-500", "qcom,adreno-smmu", "qcom,smmu-500", "arm,mmu-500";
+\t\t\treg = <0x3da0000 0x20000>;
+\t\t\t#iommu-cells = <2>;
+\t\t\t#global-interrupts = <2>;
+\t\t\tinterrupts = <0 672 4 0 673 4 0 678 4 0 679 4 0 680 4 0 681 4 0 682 4 0 683 4 0 684 4 0 685 4 0 686 4 0 687 4>;
+\t\t\tclocks = <0x2e 42 0x2e 43 0x32 0 0x32 16 0x32 4 0x32 20 0x32 18>;
+\t\t\tclock-names = "bus", "iface", "ahb", "hlos1_vote_gpu_smmu", "cx_gmu", "hub_cx_int", "hub_aon";
+\t\t\tpower-domains = <0x32 0>;
+\t\t\tdma-coherent;
+\t\t\tphandle = <0xea>;
+\t\t};"""
+    dts = replace_node(dts, "/soc/kgsl-smmu@3da0000", adreno_smmu_ml)
+
+    gpu_ml = """\t\tgmu@3d6a000 {
+\t\t\tcompatible = "qcom,adreno-gmu-660.1", "qcom,adreno-gmu";
+\t\t\treg = <0x3d6a000 0x34000 0x3de0000 0x10000 0xb290000 0x10000>;
+\t\t\treg-names = "gmu", "rscc", "gmu_pdc";
+\t\t\tinterrupts = <0 304 4 0 305 4>;
+\t\t\tinterrupt-names = "hfi", "gmu";
+\t\t\tclocks = <0x32 4 0x32 10 0x2e 25 0x2e 42 0x32 0 0x32 20 0x32 16>;
+\t\t\tclock-names = "gmu", "cxo", "axi", "memnoc", "ahb", "hub", "smmu_vote";
+\t\t\tpower-domains = <0x32 0 0x32 1>;
+\t\t\tpower-domain-names = "cx", "gx";
+\t\t\tiommus = <0xea 5 0x400>;
+\t\t\toperating-points-v2 = <0x7b1>;
+\t\t\tstatus = "okay";
+\t\t\tphandle = <0x7b0>;
+
+\t\t\topp-table {
+\t\t\t\tcompatible = "operating-points-v2";
+\t\t\t\tphandle = <0x7b1>;
+
+\t\t\t\topp-200000000 {
+\t\t\t\t\topp-hz = /bits/ 64 <200000000>;
+\t\t\t\t\topp-level = <48>;
+\t\t\t\t};
+\t\t\t};
+\t\t};
+
+\t\tgpu@3d00000 {
+\t\t\tcompatible = "qcom,adreno-660.1", "qcom,adreno";
+\t\t\treg = <0x3d00000 0x40000 0x3d9e000 0x1000 0x3d61000 0x800>;
+\t\t\treg-names = "kgsl_3d0_reg_memory", "cx_mem", "cx_dbgc";
+\t\t\tinterrupts = <0 300 4>;
+\t\t\tiommus = <0xea 0 0x400 0xea 1 0x400>;
+\t\t\toperating-points-v2 = <0x7b2>;
+\t\t\tqcom,gmu = <0x7b0>;
+\t\t\t#cooling-cells = <2>;
+\t\t\tstatus = "okay";
+\t\t\tphandle = <0x71>;
+
+\t\t\tzap-shader {
+\t\t\t\tmemory-region = <0x296>;
+\t\t\t\tfirmware-name = "qcom/sm8350/a660_zap.mbn";
+\t\t\t};
+
+\t\t\topp-table {
+\t\t\t\tcompatible = "operating-points-v2";
+\t\t\t\tphandle = <0x7b2>;
+
+\t\t\t\topp-840000000 { opp-hz = /bits/ 64 <840000000>; opp-level = <416>; };
+\t\t\t\topp-778000000 { opp-hz = /bits/ 64 <778000000>; opp-level = <384>; };
+\t\t\t\topp-738000000 { opp-hz = /bits/ 64 <738000000>; opp-level = <320>; };
+\t\t\t\topp-676000000 { opp-hz = /bits/ 64 <676000000>; opp-level = <256>; };
+\t\t\t\topp-608000000 { opp-hz = /bits/ 64 <608000000>; opp-level = <224>; };
+\t\t\t\topp-540000000 { opp-hz = /bits/ 64 <540000000>; opp-level = <192>; };
+\t\t\t\topp-491000000 { opp-hz = /bits/ 64 <491000000>; opp-level = <144>; };
+\t\t\t\topp-443000000 { opp-hz = /bits/ 64 <443000000>; opp-level = <128>; };
+\t\t\t\topp-379000000 { opp-hz = /bits/ 64 <379000000>; opp-level = <80>; };
+\t\t\t\topp-315000000 { opp-hz = /bits/ 64 <315000000>; opp-level = <64>; };
+\t\t\t};
+\t\t};"""
+    dts = replace_node(dts, "/soc/qcom,kgsl-3d0@3d00000", gpu_ml)
+
+    dts = replace_node_body(
+        dts,
+        "/__symbols__",
+        lambda b: (
+            b.replace('"/soc/qcom,kgsl-3d0@3d00000"', '"/soc/gpu@3d00000"')
+            .replace('"/soc/kgsl-smmu@3da0000"', '"/soc/iommu@3da0000"')
+        ),
+    )
+
     # 12. Pre-disable dtbo_b[31] camera gpio-regulator@0..3 (their vin-supply points
     #     to downstream stock rpmh-regulator-bobc1 / rpmh-regulator-smpb12 which have
     #     no mainline driver, leaving 0..3.gpio-regulator permanently deferred), and
@@ -1208,10 +1305,43 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
     ]:
         _add_cpu_tz(name, 0x47, ch, grp)
 
+    def _add_gpu_tz(name: str, ch: int) -> None:
+        nonlocal next_ph
+        t0 = next_ph
+        next_ph += 1
+        tz_lines.append(f"""\t\t\t{name} {{
+\t\t\t\tpolling-delay-passive = <250>;
+\t\t\t\tthermal-sensors = <0x3f {ch}>;
+\t\t\t\ttrips {{
+\t\t\t\t\ttrip-point0 {{
+\t\t\t\t\t\ttemperature = <85000>;
+\t\t\t\t\t\thysteresis = <1000>;
+\t\t\t\t\t\ttype = "passive";
+\t\t\t\t\t\tphandle = <{hex(t0)}>;
+\t\t\t\t\t}};
+\t\t\t\t\ttrip-point1 {{
+\t\t\t\t\t\ttemperature = <90000>;
+\t\t\t\t\t\thysteresis = <1000>;
+\t\t\t\t\t\ttype = "hot";
+\t\t\t\t\t}};
+\t\t\t\t\ttrip-point2 {{
+\t\t\t\t\t\ttemperature = <110000>;
+\t\t\t\t\t\thysteresis = <1000>;
+\t\t\t\t\t\ttype = "critical";
+\t\t\t\t\t}};
+\t\t\t\t}};
+\t\t\t\tcooling-maps {{
+\t\t\t\t\tmap0 {{
+\t\t\t\t\t\ttrip = <{hex(t0)}>;
+\t\t\t\t\t\tcooling-device = <0x71 0xffffffff 0xffffffff>;
+\t\t\t\t\t}};
+\t\t\t\t}};
+\t\t\t}};""")
+
+    _add_simple_tz("aoss1-thermal", "0x3f 0")
+    _add_gpu_tz("gpu-top-thermal", 1)
+    _add_gpu_tz("gpu-bottom-thermal", 2)
     for name, ch in [
-        ("aoss1-thermal", 0),
-        ("gpu-top-thermal", 1),
-        ("gpu-bottom-thermal", 2),
         ("nspss1-thermal", 3),
         ("nspss2-thermal", 4),
         ("nspss3-thermal", 5),

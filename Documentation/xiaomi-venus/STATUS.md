@@ -13,7 +13,7 @@
 
 ✅ works · 🟡 partial · ⚪ not measured · 🔴 blocked
 
-Measured on `M2011K2G` (`1` unit, `VMWARE006`), kernel `7.3.8-gd53cfe8a396f` (commit `d53cfe8a3`, `2026-12-13`) through `7.3.8-g75d66d1538fd` (commit `75d66d153`, `2026-12-13`). Results do not transfer to other units or models.
+Measured on `M2011K2G` (`1` unit, `VMWARE006`), kernel `7.3.8-gd53cfe8a396f` (commit `d53cfe8a3`, `2026-12-13`) through `7.3.8-g0f3fe922d8c7` (commit `0f3fe922d`, `2026-12-13`). Results do not transfer to other units or models.
 
 ## 🧱 Core
 
@@ -31,7 +31,7 @@ Measured on `M2011K2G` (`1` unit, `VMWARE006`), kernel `7.3.8-gd53cfe8a396f` (co
 | ✅ | Display, backlight | Native `msm` DPU/DSI (`card1-DSI-1`, `38_08_0a`, `1440×3200 @ 120 Hz` DSC 1.1, upright `keel`/`deck`, `0` SMMU/underrun errs) & `ae94000.dsi.0` DBV `0..2047` (`7.3.8-g75d66d1538fd`, `2026-12-13`) | `60 Hz` / `90 Hz` mode switching & panel power-off/suspend untested |
 | 🟡 | Keys | `pmic_pwrkey`, `pmic_resin`, `gpio-keys` registered (`7.3.8-gd53cfe8a396f`, `2026-12-13`) | Physical keypress events untested |
 | ⚪ | Touch | Not measured | ST FTS SPI ([issue #65](https://github.com/omnipha/linux-qualcomm-sm8350/issues/65)) |
-| ⚪ | GPU | Not measured | Adreno 660 & GMU ([issue #66](https://github.com/omnipha/linux-qualcomm-sm8350/issues/66)) |
+| ✅ | GPU | Adreno 660, GMU `v3.1.8`, `freedreno` `FD660` GLES 3.2 (`909.4 FPS` Julia / `99.9 FPS` `es2gears_wayland`, `keel`), devfreq `315–840 MHz` (`7.3.8-g0f3fe922d8c7`, `2026-12-13`) | Vulkan ICD (`mesa-vulkan-drivers`) not installed |
 
 ## 📡 Connectivity
 
@@ -54,4 +54,4 @@ Measured on `M2011K2G` (`1` unit, `VMWARE006`), kernel `7.3.8-gd53cfe8a396f` (co
 
 [Full measurements](status-details.md) · [Debian rootfs](ROOTFS.md) · [Bring-up plan](BRINGUP.md) · [First boot panel photo](images/first-boot-display-2026-12-13.jpg) · [Open issues](https://github.com/omnipha/linux-qualcomm-sm8350/issues)
 
-Stock facts, measured 2026-12-13 after the unlock: Android 12, MIUI 13 `V13.0.8.0.SKBEUXM`, kernel `5.4.147-qgki`, A/B slots, active slot `_b`, display 1440×3200, bootloader unlocked (`fastboot getvar unlocked` = `yes`). Stock live device tree and 57 verified partition dumps are archived privately on the build host. Mainline `sm8350-xiaomi-venus.dts`, [`build-venus.sh`](../../build-venus.sh) (`--hybrid-dtb` via [`tools/venus_hybrid_dtb.py`](../../tools/venus_hybrid_dtb.py)), USB gadget console/SSH (`1d6b:0104`), automatic `600 s` fastboot return, UFS 3.1 / ICE / QSEECOM (`7.3.8-g5ce4b60a9b4e`), and persistent Debian 13 (`trixie`) rootfs on `userdata` with `deck`/`keel`/`rudder` (`7.3.8-g0f18caa5537d`) are verified on hardware. Issues: [#50](https://github.com/omnipha/linux-qualcomm-sm8350/issues/50) build, [#51](https://github.com/omnipha/linux-qualcomm-sm8350/issues/51) first boot, [#52](https://github.com/omnipha/linux-qualcomm-sm8350/issues/52) rootfs, [#53](https://github.com/omnipha/linux-qualcomm-sm8350/issues/53) bring-up plan ([#61](https://github.com/omnipha/linux-qualcomm-sm8350/issues/61)–[#74](https://github.com/omnipha/linux-qualcomm-sm8350/issues/74); [#61](https://github.com/omnipha/linux-qualcomm-sm8350/issues/61), [#62](https://github.com/omnipha/linux-qualcomm-sm8350/issues/62) verified).
+Stock facts, measured 2026-12-13 after the unlock: Android 12, MIUI 13 `V13.0.8.0.SKBEUXM`, kernel `5.4.147-qgki`, A/B slots, active slot `_b`, display 1440×3200, bootloader unlocked (`fastboot getvar unlocked` = `yes`). Stock live device tree and 57 verified partition dumps are archived privately on the build host. Mainline `sm8350-xiaomi-venus.dts`, [`build-venus.sh`](../../build-venus.sh) (`--hybrid-dtb` via [`tools/venus_hybrid_dtb.py`](../../tools/venus_hybrid_dtb.py)), USB gadget console/SSH (`1d6b:0104`), automatic `600 s` fastboot return, UFS 3.1 / ICE / QSEECOM (`7.3.8-g5ce4b60a9b4e`), and persistent Debian 13 (`trixie`) rootfs on `userdata` with `deck`/`keel`/`rudder` (`7.3.8-g0f18caa5537d`) are verified on hardware. Issues: [#50](https://github.com/omnipha/linux-qualcomm-sm8350/issues/50) build, [#51](https://github.com/omnipha/linux-qualcomm-sm8350/issues/51) first boot, [#52](https://github.com/omnipha/linux-qualcomm-sm8350/issues/52) rootfs, [#53](https://github.com/omnipha/linux-qualcomm-sm8350/issues/53) bring-up plan ([#61](https://github.com/omnipha/linux-qualcomm-sm8350/issues/61)–[#74](https://github.com/omnipha/linux-qualcomm-sm8350/issues/74); [#61](https://github.com/omnipha/linux-qualcomm-sm8350/issues/61), [#62](https://github.com/omnipha/linux-qualcomm-sm8350/issues/62), [#64](https://github.com/omnipha/linux-qualcomm-sm8350/issues/64), [#66](https://github.com/omnipha/linux-qualcomm-sm8350/issues/66) verified).
