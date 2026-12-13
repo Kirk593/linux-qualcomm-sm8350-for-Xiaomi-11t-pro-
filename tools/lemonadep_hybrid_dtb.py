@@ -732,6 +732,21 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 
         dts = replace_node_body(dts, icc_path, _icc)
 
+    # Drop unused 1-cell downstream interconnects on stock /soc/qcom,turing@0x98900000 (#76):
+    # qcom,pil-tz-generic has no mainline driver (mainline CDSP uses qcom,sm8350-cdsp-pas
+    # in qcom_q6v5_pas) and /soc/interconnect@a0c0000 (qcom,lahaina-nsp_noc) is unbound,
+    # while /soc/interconnect@1580000 (0x8d) was switched above to #interconnect-cells = <2>,
+    # causing fw_devlink's parse_interconnects() to fail parsing <0xc3 0x29 0x8d 0x200>
+    # with "OF: /soc/qcom,turing@0x98900000: #interconnect-cells = 2 found 1".
+    try:
+        dts = replace_node_body(
+            dts,
+            "/soc/qcom,turing@0x98900000",
+            lambda b: del_prop(b, "interconnects"),
+        )
+    except KeyError:
+        pass
+
     # 8. Add vph-pwr-regulator at root + mainline RPMh clock/power/regulator children
     #    inside /soc/rsc@18200000 (keeping stock children intact for phandle refs).
     top_vph = """\tvph-pwr-regulator {

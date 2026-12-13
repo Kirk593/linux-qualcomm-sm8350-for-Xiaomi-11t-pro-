@@ -200,6 +200,19 @@ SYNTHETIC_STOCK_DTS = """/dts-v1/;
 
 \t\tinterconnect@1580000 {
 \t\t\tcompatible = "qcom,interconnect";
+\t\t\t#interconnect-cells = <1>;
+\t\t\tphandle = <0x8d>;
+\t\t};
+
+\t\tinterconnect@a0c0000 {
+\t\t\tcompatible = "qcom,lahaina-nsp_noc";
+\t\t\t#interconnect-cells = <1>;
+\t\t\tphandle = <0xc3>;
+\t\t};
+
+\t\tqcom,turing@0x98900000 {
+\t\t\tcompatible = "qcom,pil-tz-generic";
+\t\t\tinterconnects = <0xc3 0x29 0x8d 0x200>;
 \t\t};
 
 \t\tinterconnect@1680000 {
@@ -650,6 +663,22 @@ class LemonadepHybridDtbTest(unittest.TestCase):
                 tbu_blk = _node_text(merged_dts, f"/soc/apps-smmu@15000000/{tbu_node}")
                 self.assertIn('status = "disabled";', tbu_blk, f"{tbu_node} should be disabled")
 
+    def test_turing_stale_interconnects_dropped(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            stock_dts_p = os.path.join(td, "stock.dts")
+            stock_dtb_p = os.path.join(td, "stock.dtb")
+            with open(stock_dts_p, "w", encoding="utf-8") as f:
+                f.write(SYNTHETIC_STOCK_DTS)
+            subprocess.check_call(["dtc", "-q", "-@", "-I", "dts", "-O", "dtb", "-o", stock_dtb_p, stock_dts_p])
+
+            with open(stock_dtb_p, "rb") as f:
+                hybrid_dts = hybrid.build_hybrid_dts(f.read(), hybrid.DEFAULT_BOOTARGS)
+
+            turing_blk = _node_text(hybrid_dts, "/soc/qcom,turing@0x98900000")
+            self.assertNotIn("interconnects", turing_blk)
+            self.assertIn('compatible = "qcom,pil-tz-generic";', turing_blk)
+            self.assertNotIn('status = "disabled"', turing_blk)
+
     @unittest.skipUnless(os.path.exists(STOCK_VENDOR_BOOT_SLOT_B), "stock vendor_boot_slot_b.img not present")
     def test_real_stock_vendor_boot_size_and_phandles(self) -> None:
         stock_dtb0 = hybrid.extract_dtb0_from_vendor_boot_v3(STOCK_VENDOR_BOOT_SLOT_B)
@@ -685,6 +714,12 @@ class LemonadepHybridDtbTest(unittest.TestCase):
         # Keep #56 PMIC ADC and temp-alarm disabled-stock + -ml nodes intact.
         self.assertIn('status = "disabled";', _node_text(dts, "/soc/qcom,spmi@c440000/qcom,pmk8350@0/vadc@3100"))
         self.assertIn("channel@403", _node_text(dts, "/soc/qcom,spmi@c440000/qcom,pmk8350@0/adc-ml@3100"))
+
+        # #76: /soc/qcom,turing@0x98900000 drops stale 1-cell downstream interconnects.
+        turing_blk = _node_text(dts, "/soc/qcom,turing@0x98900000")
+        self.assertNotIn("interconnects", turing_blk)
+        self.assertIn('compatible = "qcom,pil-tz-generic";', turing_blk)
+        self.assertNotIn('status = "disabled"', turing_blk)
 
         with tempfile.TemporaryDirectory() as td:
             dts_p = os.path.join(td, "hybrid.dts")
