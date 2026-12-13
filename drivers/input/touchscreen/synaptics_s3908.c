@@ -24,6 +24,8 @@
 #include <linux/spinlock.h>
 #include <linux/unaligned.h>
 
+#include "synaptics_s3908_msg.h"
+
 #define TCM_IDENTIFY				0x02
 #define TCM_ENABLE_REPORT			0x05
 #define TCM_DISABLE_REPORT			0x06
@@ -56,12 +58,6 @@
 #define REPORT_LOG				0x1d
 #define REPORT_TOUCH_HOLD			0x20
 #define REPORT_INVALID				0xff
-
-struct tcm_message_header {
-	u8 marker;
-	u8 code;
-	__le16 length;
-} __packed;
 
 struct tcm_cmd {
 	u8 cmd;
@@ -227,8 +223,11 @@ static int tcm_recv_report(struct tcm_data *tcm,
 		return -EIO;
 }
 
-static int tcm_read_message(struct tcm_data *tcm, u8 cmd, void *buf, size_t length)
+static int tcm_read_message_mode(struct tcm_data *tcm, u8 cmd, void *buf,
+				 size_t length, enum tcm_response_mode mode,
+				 size_t *actual_len)
 {
+	struct tcm_msg_copy_result res = {};
 	int ret;
 
 	reinit_completion(&tcm->response);
@@ -240,16 +239,39 @@ static int tcm_read_message(struct tcm_data *tcm, u8 cmd, void *buf, size_t leng
 	if (ret == 0)
 		return -ETIMEDOUT;
 
-	if (buf) {
-		if (length > tcm->buf_size) {
-			dev_warn(&tcm->client->dev, "expected %zu bytes, got %u\n",
-				 length, tcm->buf_size);
-		}
-		length = min(tcm->buf_size, length);
-		memcpy(buf, tcm->buf, length);
+	ret = tcm_extract_response(tcm->buf, sizeof(tcm->buf), tcm->buf_size,
+				   buf, length, mode, &res);
+	if (ret) {
+		if (res.short_fixed)
+			dev_warn(&tcm->client->dev, "expected %zu bytes, got %zu\n",
+				 length, res.msg_len);
+		else if (res.truncated)
+			dev_warn(&tcm->client->dev,
+				 "response %zu bytes exceeds %zu-byte buffer\n",
+				 res.msg_len, length);
+		else
+			dev_warn(&tcm->client->dev,
+				 "invalid message (cmd=%#x buf_size=%u): %d\n",
+				 cmd, tcm->buf_size, ret);
+		return ret;
 	}
 
+	if (actual_len)
+		*actual_len = res.copied_len;
+
 	return 0;
+}
+
+static int tcm_read_message(struct tcm_data *tcm, u8 cmd, void *buf, size_t length)
+{
+	return tcm_read_message_mode(tcm, cmd, buf, length, TCM_RESP_FIXED, NULL);
+}
+
+static int tcm_read_variable_message(struct tcm_data *tcm, u8 cmd, void *buf,
+				     size_t max_len, size_t *actual_len)
+{
+	return tcm_read_message_mode(tcm, cmd, buf, max_len, TCM_RESP_VARIABLE,
+				     actual_len);
 }
 
 static void tcm_power_off(void *data)
@@ -289,6 +311,13 @@ static int tcm_write_message(struct tcm_data *tcm, u8 cmd, const u8 *data, u16 l
 	ret = wait_for_completion_timeout(&tcm->response, msecs_to_jiffies(1000));
 	if (ret == 0)
 		return -ETIMEDOUT;
+
+	ret = tcm_validate_message(tcm->buf, sizeof(tcm->buf), tcm->buf_size, NULL);
+	if (ret) {
+		dev_err(&tcm->client->dev, "cmd %#x invalid response (buf_size=%u): %d\n",
+			cmd, tcm->buf_size, ret);
+		return ret;
+	}
 
 	hdr = (struct tcm_message_header *)tcm->buf;
 	if (hdr->code != REPORT_OK) {
@@ -627,7 +656,8 @@ static int tcm_hw_init(struct tcm_data *tcm, u16 *max_x, u16 *max_y)
 	struct tcm_identification id = { 0 };
 	struct tcm_app_info app_info = { 0 };
 	u8 cfg_buf[256] = { 0 };
-	u16 cfg_len, status;
+	size_t cfg_resp_len = 0;
+	u16 status;
 
 	ret = tcm_read_message(tcm, TCM_RUN_APPLICATION_FIRMWARE, &id, sizeof(id));
 	if (ret) {
@@ -664,24 +694,25 @@ static int tcm_hw_init(struct tcm_data *tcm, u16 *max_x, u16 *max_y)
 		 get_unaligned_le16(app_info.max_touch_report_payload_size));
 
 	tcm_set_default_layout(&tcm->layout);
-	ret = tcm_read_message(tcm, TCM_GET_TOUCH_REPORT_CONFIG, cfg_buf, sizeof(cfg_buf));
+	ret = tcm_read_variable_message(tcm, TCM_GET_TOUCH_REPORT_CONFIG,
+					cfg_buf, sizeof(cfg_buf), &cfg_resp_len);
 	if (!ret) {
-		struct tcm_message_header *hdr = (struct tcm_message_header *)cfg_buf;
+		const struct tcm_message_header *hdr =
+			(const struct tcm_message_header *)cfg_buf;
+		size_t cfg_len = cfg_resp_len - sizeof(*hdr);
 		bool parsed_ok;
 
-		cfg_len = min_t(u16, le16_to_cpu(hdr->length),
-				sizeof(cfg_buf) - sizeof(*hdr));
 		parsed_ok = (hdr->code == REPORT_OK) &&
 			    tcm_parse_touch_report_config(&tcm->layout,
 							  cfg_buf + sizeof(*hdr),
 							  cfg_len);
 		dev_info(&tcm->client->dev,
-			 "touch report config (code %#x len %u parsed=%d pre=%u obj=%u x=%u:%u y=%u:%u): %*ph\n",
+			 "touch report config (code %#x len %zu parsed=%d pre=%u obj=%u x=%u:%u y=%u:%u): %*ph\n",
 			 hdr->code, cfg_len, parsed_ok,
 			 tcm->layout.pre_bits, tcm->layout.obj_bits,
 			 tcm->layout.x.bit_offset, tcm->layout.x.nbits,
 			 tcm->layout.y.bit_offset, tcm->layout.y.nbits,
-			 min_t(u16, cfg_len, 32), cfg_buf + sizeof(*hdr));
+			 min_t(int, cfg_len, 32), cfg_buf + sizeof(*hdr));
 	} else {
 		dev_warn(&tcm->client->dev, "failed to read touch report config: %d\n", ret);
 	}
