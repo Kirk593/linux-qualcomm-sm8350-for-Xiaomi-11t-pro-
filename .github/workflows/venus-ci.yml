@@ -22,6 +22,11 @@ jobs:
       ARCH: arm64
       CCACHE_DIR: /home/runner/.cache/ccache
       CCACHE_MAXSIZE: 1.5G
+      CCACHE_COMPRESS: "true"
+      CCACHE_NOHASHDIR: "true"
+      CCACHE_COMPILERCHECK: content
+      CCACHE_SLOPPINESS: file_macro,time_macros,include_file_mtime,include_file_ctime
+      CCACHE_BASEDIR: ${{ github.workspace }}
 
     steps:
       - name: Check initial runner disk space
@@ -120,12 +125,8 @@ jobs:
       - name: Configure ccache
         run: |
           mkdir -p "${CCACHE_DIR}"
-          ccache --set-config=compression=true
-          ccache --set-config=basedir="${GITHUB_WORKSPACE}"
-          ccache --set-config=hash_dir=false
-          ccache --set-config=compiler_check=content
-          ccache --set-config=sloppiness=file_macro,time_macros,include_file_mtime,include_file_ctime
           ccache -z
+          ccache -s
 
       - name: Run venus hybrid-DTB unit tests (stock-dependent tests skip cleanly)
         run: |
