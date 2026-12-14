@@ -1,0 +1,189 @@
+# Subsystem PR Merge Plan & Integration Dry Run — Xiaomi Mi 11 (`M2011K2G`, `venus`)
+
+Tracking issue: [#95](https://github.com/omnipha/linux-qualcomm-sm8350/issues/95) · Base verified: `main` [`ace244028`](https://github.com/omnipha/linux-qualcomm-sm8350/commit/ace244028) (`2026-12-14`) · Runbook: [`MEASURE.md`](MEASURE.md) · Status: [`STATUS.md`](STATUS.md) · Measurements: [`status-details.md`](status-details.md)
+
+> [!IMPORTANT]
+> **Integration State on `main` (`ace244028`):**
+> Prior to this dry run, PR [#92](https://github.com/omnipha/linux-qualcomm-sm8350/pull/92) (`venus-integration`, issue [#91](https://github.com/omnipha/linux-qualcomm-sm8350/issues/91)) squash-merged the combined code of all ten subsystem branches into `main` as [`1ee540728`](https://github.com/omnipha/linux-qualcomm-sm8350/commit/1ee540728), and PR [#94](https://github.com/omnipha/linux-qualcomm-sm8350/pull/94) added [`MEASURE.md`](MEASURE.md) as `ace244028`.
+> The ten individual subsystem PRs ([#78](https://github.com/omnipha/linux-qualcomm-sm8350/pull/78)–[#85](https://github.com/omnipha/linux-qualcomm-sm8350/pull/85), [#87](https://github.com/omnipha/linux-qualcomm-sm8350/pull/87), [#90](https://github.com/omnipha/linux-qualcomm-sm8350/pull/90)) remain **open** on GitHub pointing to their pre-integration bases (`b079c1d49`, `9da71355b`, `9bb9ed515`) awaiting on-device verification on `M2011K2G`.
+> **Do not merge or upgrade `STATUS.md` rows from `⚪`/`🟡` to `✅` until on-device measurement succeeds per [`MEASURE.md`](MEASURE.md).**
+
+---
+
+## 1. Per-Branch Conflict Probe (`git merge-tree` vs `main` `ace244028`)
+
+Every branch was probed on the host using `git merge-tree --write-tree --name-only <target> <pr-head>` against both current `main` (`ace244028`) and pre-[#92] `main` (`9bb9ed515`) to distinguish conflicts caused by `1ee540728` already landing the combined changes from conflicts caused by older branch bases:
+
+| PR | Issue | Subsystem | Branch | Head SHA | Base vs `ace244028` | Clean vs `ace244028`? | Conflict files vs `main` (`ace244028`) | Clean vs pre-`#92` (`9bb9ed515`)? |
+|---|---|---|---|---|---|---|---|---|
+| [#78](https://github.com/omnipha/linux-qualcomm-sm8350/pull/78) | [#65](https://github.com/omnipha/linux-qualcomm-sm8350/issues/65) | Touch (`stmfts_spi`) | `issue-65-xiaomi-venus-fts-touch` | `7f070d5b8` | `b079c1d49` | No (5 conflicts) | `Documentation/xiaomi-venus/STATUS.md`, `Documentation/xiaomi-venus/status-details.md`, `arch/arm64/boot/dts/qcom/sm8350-xiaomi-venus.dts`, `tools/test_venus_hybrid_dtb.py`, `tools/venus_hybrid_dtb.py` | No (5 conflicts: same 5 files due to `b079c1d49` pre-`#66`/`#67` base) |
+| [#79](https://github.com/omnipha/linux-qualcomm-sm8350/pull/79) | [#68](https://github.com/omnipha/linux-qualcomm-sm8350/issues/68) | WLAN / BT (`wcn6855`) | `issue-68-xiaomi-venus-wlan-bt` | `fb7cd7d97` | `9da71355b` | No (5 conflicts) | `Documentation/xiaomi-venus/status-details.md`, `Documentation/xiaomi-venus/venus-rootfs-sync`, `arch/arm64/boot/dts/qcom/sm8350-xiaomi-venus.dts`, `tools/test_venus_hybrid_dtb.py`, `tools/venus_hybrid_dtb.py` | Yes (0 conflicts) |
+| [#80](https://github.com/omnipha/linux-qualcomm-sm8350/pull/80) | [#69](https://github.com/omnipha/linux-qualcomm-sm8350/issues/69) | Audio (`adsp`/`cs35l41`/`wcd9385`) | `issue-69-xiaomi-venus-audio` | `2a4957219` | `9da71355b` | No (4 conflicts) | `Documentation/xiaomi-venus/status-details.md`, `arch/arm64/boot/dts/qcom/sm8350-xiaomi-venus.dts`, `tools/test_venus_hybrid_dtb.py`, `tools/venus_hybrid_dtb.py` | Yes (0 conflicts) |
+| [#81](https://github.com/omnipha/linux-qualcomm-sm8350/pull/81) | [#70](https://github.com/omnipha/linux-qualcomm-sm8350/issues/70) | Sensors / FP / Haptics / IR | `issue-70-xiaomi-venus-sensors` | `c27a2eacb` | `9da71355b` | No (5 conflicts) | `Documentation/xiaomi-venus/venus-remoteproc-init`, `Documentation/xiaomi-venus/venus-rootfs-sync`, `arch/arm64/boot/dts/qcom/sm8350-xiaomi-venus.dts`, `tools/test_venus_hybrid_dtb.py`, `tools/venus_hybrid_dtb.py` | Yes (0 conflicts) |
+| [#82](https://github.com/omnipha/linux-qualcomm-sm8350/pull/82) | [#71](https://github.com/omnipha/linux-qualcomm-sm8350/issues/71) | Cameras (`camcc`/`pm8008`/`ov13b10`) | `issue-71-xiaomi-venus-cameras` | `c5a24f861` | `9da71355b` | No (3 conflicts) | `arch/arm64/boot/dts/qcom/sm8350-xiaomi-venus.dts`, `tools/test_venus_hybrid_dtb.py`, `tools/venus_hybrid_dtb.py` | Yes (0 conflicts) |
+| [#83](https://github.com/omnipha/linux-qualcomm-sm8350/pull/83) | [#72](https://github.com/omnipha/linux-qualcomm-sm8350/issues/72) | Modem (`mpss`/`ipa`/`rmtfs`) | `issue-72-xiaomi-venus-modem` | `a12cefa05` | `9da71355b` | No (6 conflicts) | `Documentation/xiaomi-venus/build-venus-rootfs.sh`, `Documentation/xiaomi-venus/venus-remoteproc-init`, `Documentation/xiaomi-venus/venus-rootfs-sync`, `arch/arm64/boot/dts/qcom/sm8350-xiaomi-venus.dts`, `tools/test_venus_hybrid_dtb.py`, `tools/venus_hybrid_dtb.py` | Yes (0 conflicts) |
+| [#84](https://github.com/omnipha/linux-qualcomm-sm8350/pull/84) | [#73](https://github.com/omnipha/linux-qualcomm-sm8350/issues/73) | GNSS (`qmi_loc`/`qrtr`) | `issue-73-xiaomi-venus-gnss` | `8f58ecb5a` | `9da71355b` | No (6 conflicts) | `Documentation/xiaomi-venus/build-venus-rootfs.sh`, `Documentation/xiaomi-venus/venus-remoteproc-init`, `Documentation/xiaomi-venus/venus-rootfs-sync`, `arch/arm64/boot/dts/qcom/sm8350-xiaomi-venus.dts`, `tools/test_venus_hybrid_dtb.py`, `tools/venus_hybrid_dtb.py` | Yes (0 conflicts) |
+| [#85](https://github.com/omnipha/linux-qualcomm-sm8350/pull/85) | [#74](https://github.com/omnipha/linux-qualcomm-sm8350/issues/74) | NFC (`sn100` on `i2c15`) | `issue-74-xiaomi-venus-nfc` | `c0aca0aaf` | `9da71355b` | No (3 conflicts) | `arch/arm64/boot/dts/qcom/sm8350-xiaomi-venus.dts`, `tools/test_venus_hybrid_dtb.py`, `tools/venus_hybrid_dtb.py` | Yes (0 conflicts) |
+| [#87](https://github.com/omnipha/linux-qualcomm-sm8350/pull/87) | [#86](https://github.com/omnipha/linux-qualcomm-sm8350/issues/86) | ADSP PAS relocation audit | `issue-86-xiaomi-venus-adsp-reloc` | `b17d60cdd` | `9da71355b` | No (1 conflict) | `tools/test_venus_hybrid_dtb.py` | Yes (0 conflicts) |
+| [#90](https://github.com/omnipha/linux-qualcomm-sm8350/pull/90) | [#63](https://github.com/omnipha/linux-qualcomm-sm8350/issues/63) | Battery / Charger / VADC | `issue-63-xiaomi-venus-battery-charging` | `bd03c4b9c` | `9bb9ed515` | No (3 conflicts) | `Documentation/xiaomi-venus/venus-remoteproc-init`, `Documentation/xiaomi-venus/venus-rootfs-sync`, `tools/test_venus_hybrid_dtb.py` | Yes (0 conflicts) |
+
+Notes on GitHub state and auto-merges:
+- GitHub reports `"mergeable": false`, `"mergeable_state": "dirty"` for all ten PRs against `main` (`ace244028`).
+- `arch/arm64/configs/omnipha_sm8350_defconfig` auto-merges cleanly against `ace244028` for all five PRs that modify it (`#78`–`#82`).
+- `arch/arm64/boot/dts/qcom/sm8350-xiaomi-venus.dts` and `tools/venus_hybrid_dtb.py` also auto-merge cleanly for `#90` against `ace244028` because its PMK8350 VADC and `pmic-glink` hunks are disjoint from `#78`–`#85`.
+
+---
+
+## 2. Dependency-Ordered Merge Sequence
+
+To avoid cascading inter-branch conflicts and preserve chronological measurement/documentation order, merge or close the ten branches in the following sequence (matching the order proven in [`1ee540728`](https://github.com/omnipha/linux-qualcomm-sm8350/commit/1ee540728)):
+
+| Order | PR | Issue | Branch | Dependency & Conflict-Avoidance Rationale |
+|---|---|---|---|---|
+| 1 | [#87](https://github.com/omnipha/linux-qualcomm-sm8350/pull/87) | [#86](https://github.com/omnipha/linux-qualcomm-sm8350/issues/86) | `issue-86-xiaomi-venus-adsp-reloc` | Touches only `tools/test_venus_hybrid_dtb.py` (`+24/-1`), locking in the ADSP PAS relocation invariants (`pil_adsp_region@86100000`, absent `qcom,pil-reloc-info`) before ADSP-adjacent PRs (`#80`, `#81`, `#83`, `#84`, `#90`) extend the test file. |
+| 2 | [#78](https://github.com/omnipha/linux-qualcomm-sm8350/pull/78) | [#65](https://github.com/omnipha/linux-qualcomm-sm8350/issues/65) | `issue-65-xiaomi-venus-fts-touch` | Oldest base (`b079c1d49`, pre-`#66` GPU / pre-`#67` USB3). Adds `stmfts_spi.c` and initializes `qupv3_id_1` / `gpi_dma1` / `tlmm` / `STATUS.md` (`#65`) first so subsequent `qupv3_id_1` and `STATUS.md` PRs (`#79`, `#80`, `#82`) do not compound stale-base drift. |
+| 3 | [#79](https://github.com/omnipha/linux-qualcomm-sm8350/pull/79) | [#68](https://github.com/omnipha/linux-qualcomm-sm8350/issues/68) | `issue-68-xiaomi-venus-wlan-bt` | Second of three PRs updating `STATUS.md` and `status-details.md` (`#68` measurements after `#65`/`#67`), plus `venus-rootfs-sync` (`adsp.mdt` / `ath11k` / `qca` firmware staging) and `omnipha_sm8350_defconfig` (`CFG80211_DEBUGFS`, `MAC80211_DEBUGFS`, `ATH11K_DEBUGFS`). |
+| 4 | [#80](https://github.com/omnipha/linux-qualcomm-sm8350/pull/80) | [#69](https://github.com/omnipha/linux-qualcomm-sm8350/issues/69) | `issue-69-xiaomi-venus-audio` | Third PR updating `STATUS.md` and `status-details.md` (`#69` cold-boot measurements appended after `#68`), adds `ucm2/` + codec/machine driver patches, and adds `i2c8` (`cs35l41`) + ADSP APR/Bolero nodes after `#87` and `#79`. `venus-rootfs-sync` hunk (`SRC` copy) is disjoint from `#79`. |
+| 5 | [#81](https://github.com/omnipha/linux-qualcomm-sm8350/pull/81) | [#70](https://github.com/omnipha/linux-qualcomm-sm8350/issues/70) | `issue-70-xiaomi-venus-sensors` | Introduces SLPI remoteproc (`5c00000`) and updates `venus-remoteproc-init` from single-`adsp` loops to multi-remoteproc handling plus `qupv3_id_0` (`spi1`, `i2c6`) and `CONFIG_IR_SPI=m`. Landing before `#83`/`#84`/`#90` establishes the multi-remoteproc shell structure once. |
+| 6 | [#82](https://github.com/omnipha/linux-qualcomm-sm8350/pull/82) | [#71](https://github.com/omnipha/linux-qualcomm-sm8350/issues/71) | `issue-71-xiaomi-venus-cameras` | Touches zero rootfs/remoteproc scripts (`venus-remoteproc-init`, `venus-rootfs-sync`, `build-venus-rootfs.sh`). Shares `vreg_disp_vddd`, `i2c13` (`pm8008`), `fsa4480_sbu_mux`, and `panel_reset_state` DTS anchors with `#79`/`#85`, and re-enables camera `gpio-regulator@0..3` in `venus_hybrid_dtb.py`. |
+| 7 | [#83](https://github.com/omnipha/linux-qualcomm-sm8350/pull/83) | [#72](https://github.com/omnipha/linux-qualcomm-sm8350/issues/72) | `issue-72-xiaomi-venus-modem` | Establishes MPSS (`4080000`), IPA (`1e40000`), IMEM `modem-tables`, `rmtfs_mem` (`0x9f000000`), and `modemmanager` in `build-venus-rootfs.sh`, `venus-remoteproc-init`, and `venus-rootfs-sync`. Must precede `#84` so MPSS baseline lands before GNSS overlays on it. |
+| 8 | [#84](https://github.com/omnipha/linux-qualcomm-sm8350/pull/84) | [#73](https://github.com/omnipha/linux-qualcomm-sm8350/issues/73) | `issue-73-xiaomi-venus-gnss` | Parallel MPSS/IPA/RMTFS branch that adds `gnss-share` in `build-venus-rootfs.sh` (replacing `modemmanager` on the branch; keep both `modemmanager gnss-share` together) and GNSS `QMI_LOC` documentation/test assertions on top of `#83`. |
+| 9 | [#85](https://github.com/omnipha/linux-qualcomm-sm8350/pull/85) | [#74](https://github.com/omnipha/linux-qualcomm-sm8350/issues/74) | `issue-74-xiaomi-venus-nfc` | Touches only 3 files (`sm8350-xiaomi-venus.dts`, `venus_hybrid_dtb.py`, `test_venus_hybrid_dtb.py`) for `sn100` on `i2c15` (`0x884000`) and `gpi_dma2`/`qupv3_id_2`. Placed after `#78`–`#84` so `qupv3_id_2` (`#79` UART18) and `tlmm` anchors are already settled. |
+| 10 | [#90](https://github.com/omnipha/linux-qualcomm-sm8350/pull/90) | [#63](https://github.com/omnipha/linux-qualcomm-sm8350/issues/63) | `issue-63-xiaomi-venus-battery-charging` | Newest base (`9bb9ed515`). Its DTS/hybrid-DTB hunks (`pmic-glink` VADC fallback + PMK8350 thermistor channels) are completely disjoint from `#78`–`#85`; placing it last lets `venus-remoteproc-init` (`modprobe qcom_battmgr`) and `venus-rootfs-sync` (`Before=upower.service`) layer cleanly after `#81`/`#83`/`#84`. |
+
+---
+
+## 3. Files Touched by More Than One Branch
+
+Across all ten PRs, **24 files** are modified in total: **9 shared files** touched by 2–10 branches and **15 single-branch files**.
+
+### 3.1 Shared Files (9 Files Touched by >1 Branch)
+
+| File | Branches | PRs | Overlap / Dependency Reason |
+|---|---|---|---|
+| `tools/test_venus_hybrid_dtb.py` | 10 | `#78`, `#79`, `#80`, `#81`, `#82`, `#83`, `#84`, `#85`, `#87`, `#90` | Every PR appends pre- and post-`dtbo_b[31]` assertions inside `test_real_stock_hybrid_dtb_and_dtbo_merge` around lines `122`–`225`. |
+| `arch/arm64/boot/dts/qcom/sm8350-xiaomi-venus.dts` | 9 | `#78`, `#79`, `#80`, `#81`, `#82`, `#83`, `#84`, `#85`, `#90` | Shared board DTS anchors (`vreg_disp_vddd`, `&adsp`, `&qupv3_id_1`, `&gpi_dma1`, `fsa4480_sbu_mux`, `panel_reset_state`); `#83`/`#84` both wire `&ipa` and `&mpss`; `#90` is disjoint (`pmic-glink` / `pmk8350_vadc`). |
+| `tools/venus_hybrid_dtb.py` | 9 | `#78`, `#79`, `#80`, `#81`, `#82`, `#83`, `#84`, `#85`, `#90` | Shared injection/neutralization anchors inside `build_hybrid_dts()` (`qupv3_id_1`/`2`, `gpi_dma1`/`2`, `adsp`, `dtbo_b[31]` pre-disable blocks); `#83`/`#84` add identical `sram-ml`/`ipa-ml`/`remoteproc-ml`/`memory@9f000000` blocks; `#90` is disjoint (VADC/`pmic-glink`). |
+| `Documentation/xiaomi-venus/venus-rootfs-sync` | 6 | `#79`, `#80`, `#81`, `#83`, `#84`, `#90` | Firmware staging (`adsp.mdt`, `slpi.mdt`, `modem.mdt`, `ath11k`, `qca`), `venus-remoteproc.service` unit ordering (`#83`/`#84`/`#90`), and UCM2 sync (`#80`, disjoint). |
+| `arch/arm64/configs/omnipha_sm8350_defconfig` | 5 | `#78`, `#79`, `#80`, `#81`, `#82` | Disjoint Kconfig sections: `#78` (`CONFIG_TOUCHSCREEN_STMFTS_SPI=y`), `#79` (`CFG80211`/`MAC80211`/`ATH11K_DEBUGFS`), `#80` (`CONFIG_SND_SOC_CS35L41_I2C=m`), `#81` (`RC_CORE`/`LIRC`/`RC_DEVICES`/`IR_SPI`), `#82` (`VIDEO_OV13B10`/`V4L2_FLASH_LED_CLASS`). Zero merge conflicts. |
+| `Documentation/xiaomi-venus/venus-remoteproc-init` | 4 | `#81`, `#83`, `#84`, `#90` | Remoteproc startup loop (`slpi` in `#81`, `modem` + `rmnet_ipa0` in `#83`/`#84`, `modprobe qcom_battmgr` / `qcom_pmic_glink` in `#90`). |
+| `Documentation/xiaomi-venus/STATUS.md` | 3 | `#78`, `#79`, `#80` | Header kernel commit line (`#78`, `#79`) and individual subsystem rows (`#78` Touch, `#79` Wi-Fi/BT, `#80` Audio). |
+| `Documentation/xiaomi-venus/status-details.md` | 3 | `#78`, `#79`, `#80` | Appended hardware measurement sections (`#78` Touch `#65`, `#79` WLAN/BT `#68`, `#80` Audio `#69`). |
+| `Documentation/xiaomi-venus/build-venus-rootfs.sh` | 2 | `#83`, `#84` | Package list line `294`: `#83` adds `modemmanager`, `#84` adds `gnss-share`; combined integration retains both (`modemmanager gnss-share`). |
+
+### 3.2 Single-Branch Files (15 Files Touched by 1 Branch Only)
+
+- `#78` (`touch`): `drivers/input/touchscreen/Kconfig`, `drivers/input/touchscreen/Makefile`, `drivers/input/touchscreen/stmfts_spi.c`
+- `#79` (`wlan/bt`): `Documentation/xiaomi-venus/venus-bt-init`, `Documentation/xiaomi-venus/venus-wifi-init`
+- `#80` (`audio`): `Documentation/xiaomi-venus/ucm2/Qualcomm/sm8250/Xiaomi-Mi-11/HiFi.conf`, `Documentation/xiaomi-venus/ucm2/Qualcomm/sm8250/Xiaomi-Mi-11/Xiaomi-Mi-11.conf`, `sound/soc/codecs/cs35l41.c`, `sound/soc/codecs/lpass-tx-macro.c`, `sound/soc/qcom/sm8250.c`
+- `#81` (`sensors`): `drivers/input/misc/aw8695-haptics.c`
+- `#82` (`cameras`): `Documentation/devicetree/bindings/media/i2c/ovti,ov13b10.yaml`, `drivers/media/i2c/ov13b10.c`
+- `#90` (`battery`): `Documentation/devicetree/bindings/soc/qcom/qcom,pmic-glink.yaml`, `drivers/power/supply/qcom_battmgr.c`
+
+---
+
+## 4. Scratch Integration Dry-Run & Hybrid DTB Verification (`2026-12-14`)
+
+A scratch integration branch (`scratch/issue-95-integration`) was created from `main` (`ace244028`) in an isolated worktree, merging all ten PR heads in the Section 2 order (`#87 -> #78 -> #79 -> #80 -> #81 -> #82 -> #83 -> #84 -> #85 -> #90`). Resolving conflicts in favor of the combined integration state (`1ee540728` + `ace244028`) produced an empty diff (`git diff --stat ace244028..scratch/issue-95-integration` = `0` changes), confirming `ace244028` contains the full integrated tree of all ten PRs plus `MEASURE.md`.
+
+Observed host validation results on `scratch/issue-95-integration`:
+
+1. **Hybrid DTB & `dtbo_b[31]` overlay contract (`tools/venus_hybrid_dtb.py`, `tools/test_venus_hybrid_dtb.py`):**
+   - `python3 -m unittest -v tools.test_venus_hybrid_dtb` (with stock `vendor_boot_b.img` and `dtbo_b.img` present, zero skipped checks): **`Ran 1 test in 16.967s` -> `OK`**.
+   - Confirmed no duplicate phandles, all mainline `-ml` phandles `>= 0x700`, `dtbo_b[31]` pre-disabled nodes preserved post-`fdtoverlay` (`pmr735b@5`, `vadc@3100`, `temp-alarm@a00`, `gpio-regulator@0..3`, `qcom,dsi-display-primary`, `qcom,lpass@17300000`, `qcom,ssc@5c00000`, `qcom,mss@8a800000`, `qcom,ipa@1e00000`, `qcom,pmic_glink_legacy_stubs`), and ADSP PAS relocation invariants (`pil_adsp_region@86100000`, absent `qcom,pil-reloc-info`) intact.
+2. **DTB & DT binding checks (`W=1 CHECK_DTBS=y`, `dt_binding_check`):**
+   - `make -j8 ARCH=arm64 LLVM=1 qcom/sm8350-xiaomi-venus.dtb W=1 CHECK_DTBS=y`: exited `0`; `0` unexpected `dtc` warnings on `sm8350-xiaomi-venus.dts` (only the CI-allowlisted `/memory` `unit_address_vs_reg` baseline warning).
+   - `make -j8 ARCH=arm64 LLVM=1 dt_binding_check DT_SCHEMA_FILES="media/i2c/ovti,ov13b10.yaml"` and `DT_SCHEMA_FILES="soc/qcom/qcom,pmic-glink.yaml"`: exited `0` (`CHKDT`, `LINT`, `STYLE`, `DTEX`, `DTC` clean).
+3. **Full build & Android boot image v3 packaging (`./build-venus.sh --sync-defconfig --hybrid-dtb`):**
+   - Exited `0` (full kernel `Image`, `Image.gz`, modules, `sm8350-xiaomi-venus.dtb`, `initramfs.cpio.lz4`, `vendor_ramdisk.cpio.lz4`, `boot.img`, `vendor_boot.img`):
+     - `Image`: `21,254,152` B (`e932004f96212300b03d8fc3403807c9e97d34b5c36e6d200991a642d72763df`)
+     - `Image.gz`: `9,133,328` B (`3d2cba183df6e728d025b65270088af71b8ad19a9bf6fd7f3ffd836d44e99b02`)
+     - `sm8350-xiaomi-venus.dtb` (hybrid): `457,158` B (`e9d534d39465489e15a86b161e73f07cfa980fd0af68c96f06deac9565d362bb`), padded in-place `457,158 -> 476,052` B inside `vendor_boot.img`
+     - `initramfs.cpio.lz4`: `1,937,303` B (`f82deaff63844cb42b47ec731dc5a2abffeda58e4b26eb1fb20a0307c35b9775`)
+     - `boot.img`: `23,199,744` B (`4338a63acd4eb7ce5e6fcf8c2a5b5799c1abe6dce674a3cc0117e3c4fb19c120`)
+     - `vendor_boot.img`: `100,663,296` B (`1164fe7bb3c272818c0cc5892b0159572b96389d4fdf8e167b48a688e03ffe56`)
+   - `sha256sum -c SHA256SUMS`: `7/7` `OK`; stock `boot_b.img` / `vendor_boot_b.img` header parity check succeeded.
+   - Standalone `fdtoverlay` check merging packaged `dist-venus/sm8350-xiaomi-venus.dtb` with stock `dtbo_b[31]`: exited `0` (`809,941` B).
+
+---
+
+## 5. Exact `git` / `gh` Command Sequence After On-Device Verification
+
+Once `M2011K2G` is recovered and the subsystem under test is measured per [`MEASURE.md`](MEASURE.md), process each PR in the Section 2 order (`#87`, `#78`, `#79`, `#80`, `#81`, `#82`, `#83`, `#84`, `#85`, `#90`).
+
+Because `main` already includes [`1ee540728`](https://github.com/omnipha/linux-qualcomm-sm8350/commit/1ee540728), there are two cases per PR after on-device measurement succeeds:
+
+### Case A — Subsystem Verified With New Fixups or `STATUS.md` / `status-details.md` Measurement Updates
+
+Rebase the PR branch onto current `origin/main` (keeping `origin/main` for already-integrated pre-#92 hunks), commit the new on-device fixups/measurement updates (`git commit -s`), force-push with lease, verify CI, and merge:
+
+```sh
+# Example variables for each PR in order:
+#   (87, issue-86-xiaomi-venus-adsp-reloc)
+#   (78, issue-65-xiaomi-venus-fts-touch)
+#   (79, issue-68-xiaomi-venus-wlan-bt)
+#   (80, issue-69-xiaomi-venus-audio)
+#   (81, issue-70-xiaomi-venus-sensors)
+#   (82, issue-71-xiaomi-venus-cameras)
+#   (83, issue-72-xiaomi-venus-modem)
+#   (84, issue-73-xiaomi-venus-gnss)
+#   (85, issue-74-xiaomi-venus-nfc)
+#   (90, issue-63-xiaomi-venus-battery-charging)
+
+PR=<number>
+BRANCH=<branch>
+
+git fetch origin --prune
+git checkout "${BRANCH}"
+git rebase origin/main
+# If git pauses on a pre-#92 hunk already landed in 1ee540728:
+#   git checkout --ours -- <conflicted-files> && git add -A && git rebase --continue
+#   (or `git rebase --skip` if the commit becomes empty)
+
+# Apply on-device fixups + measured STATUS.md / status-details.md updates, then:
+git add -A
+git commit -s -m "docs: xiaomi-venus: record #${ISSUE} hardware measurements"
+git push --force-with-lease origin "${BRANCH}"
+
+# Wait for GitHub Actions CI ("Build, DTB Check, and Packaging") to pass:
+gh pr checks "${PR}" --repo omnipha/linux-qualcomm-sm8350 --watch
+
+# Merge PR and delete remote branch:
+gh pr merge "${PR}" --repo omnipha/linux-qualcomm-sm8350 --squash --delete-branch
+```
+
+### Case B — Subsystem Verified As-Is From `main` (`1ee540728`) With No Remaining Branch Delta
+
+If on-device measurements pass directly on `main` and the measurement documentation update lands separately (or in a previous PR), close the superseded PR with a link to the verification comment and delete the stale branch:
+
+```sh
+PR=<number>
+BRANCH=<branch>
+ISSUE=<issue>
+COMMENT_URL=<url-to-measurement-comment>
+
+gh pr close "${PR}" --repo omnipha/linux-qualcomm-sm8350 \
+  --comment "Verified on M2011K2G (#${ISSUE}: ${COMMENT_URL}); code already integrated on main via #92 (1ee540728)."
+git push origin --delete "${BRANCH}"
+```
+
+### Full Ordered Queue (`#87 -> #78 -> #79 -> #80 -> #81 -> #82 -> #83 -> #84 -> #85 -> #90`)
+
+```sh
+# Exact PR / branch order to process sequentially after M2011K2G measurement:
+for entry in \
+  "87:86:issue-86-xiaomi-venus-adsp-reloc" \
+  "78:65:issue-65-xiaomi-venus-fts-touch" \
+  "79:68:issue-68-xiaomi-venus-wlan-bt" \
+  "80:69:issue-69-xiaomi-venus-audio" \
+  "81:70:issue-70-xiaomi-venus-sensors" \
+  "82:71:issue-71-xiaomi-venus-cameras" \
+  "83:72:issue-72-xiaomi-venus-modem" \
+  "84:73:issue-73-xiaomi-venus-gnss" \
+  "85:74:issue-74-xiaomi-venus-nfc" \
+  "90:63:issue-63-xiaomi-venus-battery-charging"
+do
+  IFS=: read -r pr issue branch <<< "${entry}"
+  echo "Next: PR #${pr} (issue #${issue}, branch ${branch})"
+done
+```
