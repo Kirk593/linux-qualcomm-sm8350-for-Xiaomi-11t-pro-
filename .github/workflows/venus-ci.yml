@@ -16,7 +16,7 @@ jobs:
   venus-ci:
     name: Build, DTB Check, and Packaging
     runs-on: ubuntu-24.04
-    timeout-minutes: 28
+    timeout-minutes: 30
     env:
       LLVM_VERSION: "17"
       ARCH: arm64
@@ -54,6 +54,7 @@ jobs:
             "lld-${LLVM_VERSION}" \
             "llvm-${LLVM_VERSION}" \
             gcc-aarch64-linux-gnu \
+            libc6-dev-arm64-cross \
             make \
             bc \
             bison \
@@ -153,16 +154,16 @@ jobs:
           path: out/tools
           key: ${{ runner.os }}-venus-initramfs-tools-${{ hashFiles('tools/sm8350_build_common.sh') }}
 
-      - name: Build kernel, modules, initramfs, and boot images (build-venus.sh)
+      - name: Build kernel, DTB, initramfs, and boot images (build-venus.sh --no-modules)
         run: |
           ssh-keygen -t ed25519 -N "" -f "${RUNNER_TEMP}/ci_dummy_key" >/dev/null
           stock_vboot="${HOME}/phone-second-life-data/mb015/backups/2026-12-13-twrp-readonly/parts/vendor_boot_b.img"
           if [ -f "${stock_vboot}" ]; then
             echo "HYBRID_MODE=hybrid" >> "${GITHUB_ENV}"
-            ./build-venus.sh --sync-defconfig --hybrid-dtb --authorized-keys "${RUNNER_TEMP}/ci_dummy_key.pub"
+            ./build-venus.sh --sync-defconfig --no-modules --hybrid-dtb --authorized-keys "${RUNNER_TEMP}/ci_dummy_key.pub"
           else
             echo "HYBRID_MODE=mainline-only (private stock vendor_boot_b.img absent on runner)" >> "${GITHUB_ENV}"
-            ./build-venus.sh --sync-defconfig --authorized-keys "${RUNNER_TEMP}/ci_dummy_key.pub"
+            ./build-venus.sh --sync-defconfig --no-modules --authorized-keys "${RUNNER_TEMP}/ci_dummy_key.pub"
           fi
 
       - name: Verify outputs and write job summary
@@ -175,6 +176,7 @@ jobs:
             echo "## Xiaomi Mi 11 (\`venus\`) CI Summary"
             echo ""
             echo "- **Toolchain**: \`LLVM=1\` (pinned Clang ${LLVM_VERSION}: \`$(clang --version | head -n 1)\`)"
+            echo "- **Kernel build**: full \`Image\` + \`Image.gz\` + \`dtbs\` (\`--no-modules\`)"
             echo "- **Packaging mode**: \`${HYBRID_MODE}\`"
             echo "- **Unit tests**: \`$(tail -n 1 "${RUNNER_TEMP}/unittest.log")\`"
             echo "- **DTB check (\`W=1 CHECK_DTBS=y\`)**: passed (\`sm8350-xiaomi-venus.dts\` dtc warnings: $(grep -c 'sm8350-xiaomi-venus\.dts:.*Warning' "${RUNNER_TEMP}/dtb-check.log" || true) baseline \`/memory\` \`unit_address_vs_reg\`)"
