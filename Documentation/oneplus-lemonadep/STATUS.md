@@ -13,17 +13,17 @@
 
 ✅ works · 🟡 partial · ⚪ not measured · 🔴 blocked
 
-Measured on `LE2123` (1 unit), kernel `7.3.8-g699c33af851f` (`2026-12-11`) through `7.3.8-g5233d63813a1` (commit `5233d6381` / `0720d3c3d`, `2026-12-13`). Results do not transfer to other units or models.
+Measured on `LE2123` (1 unit), kernel `7.3.8-g699c33af851f` (`2026-12-11`) through `7.3.8-g0f1db471d10a` (commit `0f1db471d`, `2026-12-14`). Results do not transfer to other units or models.
 
 ## 🧱 Core
 
 | | Area | State | Open |
 |---|---|---|---|
-| ✅ | Boot, storage | Flashed `boot_b` + `vendor_boot_b`, UFS 6 LUNs (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | |
+| ✅ | Boot, storage | Flashed `boot_b` + `vendor_boot_b`, effective-cmdline `root=` gate enforced, UFS 6 LUNs (`7.3.8-g0f1db471d10a`, `0f1db471d`, `2026-12-14`) | |
 | ✅ | Fastboot return | Automatic: panic (`8.1 s`), watchdog (`42.2 s`), broken boot (`15.1 s`, `699c33af851f`, `2026-12-11`) | Hardware watchdog not exposed (TZ-owned) |
 | 🟡 | Thermal, cpufreq | 35 zones (29 TSENS, `bq28z610-0`, 5 PMIC), 3 cpufreq policies (`7.3.8-g44b3aa6a1f37`, `44b3aa6a1`, `2026-12-13`); 6 s burn (`2026-12-11`) | Sustained load |
-| 🟡 | Stability | `4.5 h` uptime (`411b3e933`), `devices_deferred` empty (`0` CoreSight replicators, `0` SMMU TBU device-link errors, `0` `turing` `#interconnect-cells` warnings), 0 failed units, taint `0` (`7.3.8-g5233d63813a1`, `5233d6381` / `0720d3c3d`, `2026-12-13`) | Long soak; [#37](https://github.com/omnipha/linux-qualcomm-sm8350/issues/37) SoC reset cause unknown |
-| ✅ | Persistent rootfs | Debian ext4 on `sda21`/`sda20`, `deck`/`keel`/`rudder` (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | |
+| 🟡 | Stability | `4.5 h` uptime (`411b3e933`), `devices_deferred` empty (`0` CoreSight replicators, `0` SMMU TBU device-link errors, `0` `turing` `#interconnect-cells` warnings), 0 failed units, taint `0` (`7.3.8-g0f1db471d10a`, `0f1db471d`, `2026-12-14`) | Long soak; [#37](https://github.com/omnipha/linux-qualcomm-sm8350/issues/37) SoC reset cause unknown |
+| ✅ | Persistent rootfs | Debian ext4 on `sda21`/`sda20`, `root=PARTLABEL=linux` cmdline verified, `deck`/`keel`/`rudder` (`7.3.8-g0f1db471d10a`, `0f1db471d`, `2026-12-14`) | |
 
 ## 🖥️ Display and input
 
