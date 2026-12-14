@@ -388,3 +388,11 @@ Measured on unit `M2011K2G` (`VMWARE006`, `boot_id` `b22308de-8d0c-404e-b7e2-690
   - Bottom CS35L41 (`0x40`, ch1 only): `ADC1/AMIC1` (bottom) `1kHz_amp=10747.5` vs `ADC2/AMIC3` (top) `178.0`.
   - UCM2 `alsaucm -c hw:0 reset && alsaucm -c hw:0 set _verb HiFi set _enadev Speaker set _enadev Mic1` (`hw:0,0` + `hw:0,2`): `Mic1_ch0` `1kHz_amp=10800.9` (`rms=8506.8`), `Mic1_ch1` `1kHz_amp=1206.7` (`rms=4272.3`), `088=0x01`/`0d0=0x0c`/`0d4=0x0c`.
   - `Headphones` (`hw:0,1`, WCD9385 `HPHL`/`HPHR`): `aplay` drained cleanly (`rc=0`; physical USB-C analog headset plug-in untested).
+
+## Post-Merge `main` Restoration & Consolidation Check (`M2011K2G`, `7.3.8-gb8a6666417cd`, `2026-12-14`, Issue `#100`)
+
+Measured on `M2011K2G` (`VMWARE006`, `boot_id` `bc7d1aca-2a04-47cd-83a9-76722dcc40f7`) after restoring integrated `main` (`b8a666641`, including `#80` + `#96` + `#101`/`#102`) onto slot `_b` (`/dev/sde38` `boot.img` `67a94596...`, `/dev/sde50` `vendor_boot.img` `5886c19d...`, `/lib/modules/7.3.8-gb8a6666417cd`) via SSH `venus-kernel-update` and syncing `venus-rootfs-sync` / `HiFi.conf`:
+
+- **Core, USB & UI:** `tainted` = `0`, `0` `Unhandled context fault` lines, `/run/boot-ok` present, `/run/adsp-usb-recover.log` (`a600000.usb state=configured`), `/usr/lib` & `/usr/lib/modules` `755 root:root`, `devices_deferred` = `6046000.replicator` + `6b06000.replicator` only, `remoteproc0..2` (`adsp`, `slpi`, `modem`) all `running`, `deck.service`/`ssh.service`/`venus-boot-ok.service`/`venus-remoteproc.service` all `active`, `card1-DSI-1` `connected`.
+- **Audio (`card 0 [X11]`):** UCM2 `alsaucm -c hw:0 reset && alsaucm -c hw:0 set _verb HiFi set _enadev Speaker set _enadev Mic1` `1 kHz` acoustic loopback (`760` gain) confirmed `TX_MACRO` `088=0x01`, `0d0=0x0c`, `0d4=0x0c`, `Mic1_ch0(ADC1/AMIC1)` `rms=6876.1` (`1kHz_amp=8107.5`), and `Mic1_ch1(ADC2/AMIC3)` `rms=4527.1` (`1kHz_amp=933.8`).
+- **Remaining open PR gates (kept open on `main` `🟡`):** `#79` (`#68` WLAN/BT — supervisor owns WLAN profile & association test), `#83` (`#72` Modem — re-checked on `1b13d737d`: `Slot [1]`/`[2]` `error: no-atr-received (3)`, `not-registered`, pending SIM), `#84` (`#73` GNSS — re-checked on `1b13d737d`: `timeout 15 qmicli ... --loc-follow-nmea` timed out indoors with `0` frames, `gnss-share` fails on `/dev/gnss0` + `geoclue`).
