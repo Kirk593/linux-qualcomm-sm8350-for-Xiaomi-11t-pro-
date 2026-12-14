@@ -3,9 +3,9 @@
 Tracking issue: [#95](https://github.com/omnipha/linux-qualcomm-sm8350/issues/95) · Base verified: `main` [`ace244028`](https://github.com/omnipha/linux-qualcomm-sm8350/commit/ace244028) (`2026-12-14`) · Runbook: [`MEASURE.md`](MEASURE.md) · Status: [`STATUS.md`](STATUS.md) · Measurements: [`status-details.md`](status-details.md)
 
 > [!IMPORTANT]
-> **Integration State on `main` (`ace244028`):**
-> Prior to this dry run, PR [#92](https://github.com/omnipha/linux-qualcomm-sm8350/pull/92) (`venus-integration`, issue [#91](https://github.com/omnipha/linux-qualcomm-sm8350/issues/91)) squash-merged the combined code of all ten subsystem branches into `main` as [`1ee540728`](https://github.com/omnipha/linux-qualcomm-sm8350/commit/1ee540728), and PR [#94](https://github.com/omnipha/linux-qualcomm-sm8350/pull/94) added [`MEASURE.md`](MEASURE.md) as `ace244028`.
-> The ten individual subsystem PRs ([#78](https://github.com/omnipha/linux-qualcomm-sm8350/pull/78)–[#85](https://github.com/omnipha/linux-qualcomm-sm8350/pull/85), [#87](https://github.com/omnipha/linux-qualcomm-sm8350/pull/87), [#90](https://github.com/omnipha/linux-qualcomm-sm8350/pull/90)) remain **open** on GitHub pointing to their pre-integration bases (`b079c1d49`, `9da71355b`, `9bb9ed515`) awaiting on-device verification on `M2011K2G`.
+> **Integration State & Section 5 Execution Progress:**
+> PR [#92](https://github.com/omnipha/linux-qualcomm-sm8350/pull/92) (`venus-integration`, issue [#91](https://github.com/omnipha/linux-qualcomm-sm8350/issues/91)) squash-merged the combined code of all ten subsystem branches into `main` as [`1ee540728`](https://github.com/omnipha/linux-qualcomm-sm8350/commit/1ee540728), and PR [#94](https://github.com/omnipha/linux-qualcomm-sm8350/pull/94) added [`MEASURE.md`](MEASURE.md) as `ace244028`.
+> After on-device measurements (`7.3.8-g1b13d737dcde`, `2026-12-14`, issue [#100](https://github.com/omnipha/linux-qualcomm-sm8350/issues/100)), **six** verified PRs have been merged into `main` per Section 5 (`#87`, `#78`, `#81`, `#82`, `#85`, `#90`; issues `#86`, `#65`, `#70`, `#71`, `#74`, `#63` closed) and **four** partially verified PRs remain open (`#79`, `#80`, `#83`, `#84`; `STATUS.md` rows `🟡`). See [Section 6](#6-section-5-execution-progress-2026-12-14).
 > **Do not merge or upgrade `STATUS.md` rows from `⚪`/`🟡` to `✅` until on-device measurement succeeds per [`MEASURE.md`](MEASURE.md).**
 
 ---
@@ -187,3 +187,20 @@ do
   echo "Next: PR #${pr} (issue #${issue}, branch ${branch})"
 done
 ```
+
+---
+
+## 6. Section 5 Execution Progress (`2026-12-14`, Issue `#100`)
+
+| Order | PR | Issue | State | Result / Gate |
+|---|---|---|---|---|
+| 1 | [#87](https://github.com/omnipha/linux-qualcomm-sm8350/pull/87) | [#86](https://github.com/omnipha/linux-qualcomm-sm8350/issues/86) | Merged (`282eb44f6`) | Issue `#86` closed (`adsp` PAS verified on `7.3.8-g1b13d737dcde`). |
+| 2 | [#78](https://github.com/omnipha/linux-qualcomm-sm8350/pull/78) | [#65](https://github.com/omnipha/linux-qualcomm-sm8350/issues/65) | Merged (`820eca8c0`) | Issue `#65` closed (`stmfts_spi` + IRQ `174` + owner desktop confirmation; optional `evtest`). |
+| 3 | [#79](https://github.com/omnipha/linux-qualcomm-sm8350/pull/79) | [#68](https://github.com/omnipha/linux-qualcomm-sm8350/issues/68) | Open (`7aafca37f`) | `STATUS.md` `🟡`; pending WLAN userspace association test over SSH in next device session (`PACKAGE_BLOCKED device-absent`). |
+| 4 | [#80](https://github.com/omnipha/linux-qualcomm-sm8350/pull/80) | [#69](https://github.com/omnipha/linux-qualcomm-sm8350/issues/69) / [#96](https://github.com/omnipha/linux-qualcomm-sm8350/issues/96) | Open (`1ba75d41d`) | `STATUS.md` `🟡`; pending post-`014518e88` `boot_b`/`vendor_boot_b` flash-test (`PACKAGE_BLOCKED device-absent`). |
+| 5 | [#81](https://github.com/omnipha/linux-qualcomm-sm8350/pull/81) | [#70](https://github.com/omnipha/linux-qualcomm-sm8350/issues/70) | Merged (`337156cd2`) | Issue `#70` closed (SLPI, `aw8695-haptics`, `goodix_fp`, `ir-spi` verified). |
+| 6 | [#82](https://github.com/omnipha/linux-qualcomm-sm8350/pull/82) | [#71](https://github.com/omnipha/linux-qualcomm-sm8350/issues/71) | Merged (`cdd33f6bc`) | Issue `#71` closed (`camcc`/`pm8008i`/`cci`/`camss`/`ov13b10` `pgAA` verified). |
+| 7 | [#83](https://github.com/omnipha/linux-qualcomm-sm8350/pull/83) | [#72](https://github.com/omnipha/linux-qualcomm-sm8350/issues/72) | Open (`30bd2e53e`) | `STATUS.md` `🟡`; SIM-dependent `online` mode & cellular data untested (no SIM inserted). |
+| 8 | [#84](https://github.com/omnipha/linux-qualcomm-sm8350/pull/84) | [#73](https://github.com/omnipha/linux-qualcomm-sm8350/issues/73) | Open (`7ad12f41f`) | `STATUS.md` `🟡`; `0` NMEA frames indoors (`gnss-share` `unknown group geoclue`). |
+| 9 | [#85](https://github.com/omnipha/linux-qualcomm-sm8350/pull/85) | [#74](https://github.com/omnipha/linux-qualcomm-sm8350/issues/74) | Merged (`3381c6ea3`) | Issue `#74` closed (`nxp-nci_i2c 3-0028` `NETLINK_GENERIC` + IRQ `87` verified). |
+| 10 | [#90](https://github.com/omnipha/linux-qualcomm-sm8350/pull/90) | [#63](https://github.com/omnipha/linux-qualcomm-sm8350/issues/63) | Merged (`d9ffa3ec1`) | Issue `#63` closed (`qcom-battmgr-*` + `18` `pmk8350` VADC channels verified). |
