@@ -1,0 +1,215 @@
+name: Xiaomi Mi 11 (venus) CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  venus-ci:
+    name: Build, DTB Check, and Packaging
+    runs-on: ubuntu-24.04
+    timeout-minutes: 28
+    env:
+      LLVM_VERSION: "17"
+      ARCH: arm64
+      CCACHE_DIR: /home/runner/.cache/ccache
+      CCACHE_MAXSIZE: 1.5G
+
+    steps:
+      - name: Check initial runner disk space
+        run: df -h
+
+      - name: Free runner disk space if below 18 GiB
+        run: |
+          avail_gb=$(df -BG --output=avail / | tail -n 1 | tr -dc '0-9')
+          echo "Available disk on /: ${avail_gb} GiB"
+          if [ "${avail_gb}" -lt 18 ]; then
+            sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+            df -h
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install pinned LLVM-${{ env.LLVM_VERSION }} toolchain and build deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            "clang-${LLVM_VERSION}" \
+            "lld-${LLVM_VERSION}" \
+            "llvm-${LLVM_VERSION}" \
+            gcc-aarch64-linux-gnu \
+            make \
+            bc \
+            bison \
+            flex \
+            libssl-dev \
+            libelf-dev \
+            dwarves \
+            device-tree-compiler \
+            mkbootimg \
+            cpio \
+            lz4 \
+            gzip \
+            fakeroot \
+            file \
+            curl \
+            ccache \
+            python3 \
+            python3-venv \
+            python3-dev \
+            swig \
+            binutils \
+            dpkg \
+            xz-utils \
+            ca-certificates \
+            openssh-client
+
+      - name: Cache dtschema virtualenv
+        id: cache-dtschema
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/dtschema-venv
+          key: ${{ runner.os }}-dtschema-2026-py3
+
+      - name: Set up dtschema virtualenv
+        if: steps.cache-dtschema.outputs.cache-hit != 'true'
+        run: |
+          python3 -m venv "${RUNNER_TEMP}/dtschema-venv"
+          "${RUNNER_TEMP}/dtschema-venv/bin/pip" install --no-cache-dir --upgrade pip
+          "${RUNNER_TEMP}/dtschema-venv/bin/pip" install --no-cache-dir "dtschema>=2024.4" yamllint
+
+      - name: Configure pinned toolchain and ccache in PATH
+        run: |
+          mkdir -p "${RUNNER_TEMP}/ccache-bin"
+          ln -sf /usr/bin/ccache "${RUNNER_TEMP}/ccache-bin/clang"
+          ln -sf /usr/bin/ccache "${RUNNER_TEMP}/ccache-bin/clang-${LLVM_VERSION}"
+          ln -sf /usr/bin/ccache "${RUNNER_TEMP}/ccache-bin/aarch64-linux-gnu-gcc"
+          echo "${RUNNER_TEMP}/ccache-bin" >> "${GITHUB_PATH}"
+          echo "/usr/lib/llvm-${LLVM_VERSION}/bin" >> "${GITHUB_PATH}"
+          echo "${RUNNER_TEMP}/dtschema-venv/bin" >> "${GITHUB_PATH}"
+
+      - name: Verify pinned LLVM-${{ env.LLVM_VERSION }} and dtschema versions
+        run: |
+          clang --version
+          clang --version | grep -q "clang version ${LLVM_VERSION}\."
+          ld.lld --version
+          llvm-objcopy --version
+          dt-doc-validate --version
+          dtc --version
+
+      - name: Restore ccache
+        uses: actions/cache@v4
+        with:
+          path: /home/runner/.cache/ccache
+          key: ${{ runner.os }}-venus-ccache-llvm${{ env.LLVM_VERSION }}-${{ hashFiles('arch/arm64/configs/omnipha_sm8350_defconfig') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-venus-ccache-llvm${{ env.LLVM_VERSION }}-${{ hashFiles('arch/arm64/configs/omnipha_sm8350_defconfig') }}-
+            ${{ runner.os }}-venus-ccache-llvm${{ env.LLVM_VERSION }}-
+
+      - name: Configure ccache
+        run: |
+          mkdir -p "${CCACHE_DIR}"
+          ccache --set-config=compression=true
+          ccache --set-config=basedir="${GITHUB_WORKSPACE}"
+          ccache --set-config=hash_dir=false
+          ccache --set-config=compiler_check=content
+          ccache --set-config=sloppiness=file_macro,time_macros,include_file_mtime,include_file_ctime
+          ccache -z
+
+      - name: Run venus hybrid-DTB unit tests (stock-dependent tests skip cleanly)
+        run: |
+          python3 -m unittest -v tools.test_venus_hybrid_dtb 2>&1 | tee "${RUNNER_TEMP}/unittest.log"
+
+      - name: Compile and validate venus DTB (W=1 CHECK_DTBS=y)
+        run: |
+          make -j"$(nproc)" O=out ARCH=arm64 LLVM=1 omnipha_sm8350_defconfig
+          make -j"$(nproc)" O=out ARCH=arm64 LLVM=1 olddefconfig
+          make -j"$(nproc)" O=out ARCH=arm64 LLVM=1 qcom/sm8350-xiaomi-venus.dtb W=1 CHECK_DTBS=y 2>&1 | tee "${RUNNER_TEMP}/dtb-check.log"
+          test -f out/arch/arm64/boot/dts/qcom/sm8350-xiaomi-venus.dtb
+          unexpected_warnings=$(grep 'sm8350-xiaomi-venus\.dts:' "${RUNNER_TEMP}/dtb-check.log" \
+            | grep 'Warning' \
+            | grep -v 'Warning (unit_address_vs_reg): /memory: node has a reg or ranges property, but no unit name' || true)
+          if [ -n "${unexpected_warnings}" ]; then
+            echo "ERROR: Unexpected dtc warnings on sm8350-xiaomi-venus.dts:" >&2
+            echo "${unexpected_warnings}" >&2
+            exit 1
+          fi
+
+      - name: Restore cached initramfs cross-tools (busybox/dropbear)
+        uses: actions/cache@v4
+        with:
+          path: out/tools
+          key: ${{ runner.os }}-venus-initramfs-tools-${{ hashFiles('tools/sm8350_build_common.sh') }}
+
+      - name: Build kernel, modules, initramfs, and boot images (build-venus.sh)
+        run: |
+          ssh-keygen -t ed25519 -N "" -f "${RUNNER_TEMP}/ci_dummy_key" >/dev/null
+          stock_vboot="${HOME}/phone-second-life-data/mb015/backups/2026-12-13-twrp-readonly/parts/vendor_boot_b.img"
+          if [ -f "${stock_vboot}" ]; then
+            echo "HYBRID_MODE=hybrid" >> "${GITHUB_ENV}"
+            ./build-venus.sh --sync-defconfig --hybrid-dtb --authorized-keys "${RUNNER_TEMP}/ci_dummy_key.pub"
+          else
+            echo "HYBRID_MODE=mainline-only (private stock vendor_boot_b.img absent on runner)" >> "${GITHUB_ENV}"
+            ./build-venus.sh --sync-defconfig --authorized-keys "${RUNNER_TEMP}/ci_dummy_key.pub"
+          fi
+
+      - name: Verify outputs and write job summary
+        run: |
+          for f in Image Image.gz sm8350-xiaomi-venus.dtb initramfs.cpio.lz4 vendor_ramdisk.cpio.lz4 boot.img vendor_boot.img SHA256SUMS; do
+            test -f "out/dist-venus/${f}"
+          done
+          (cd out/dist-venus && sha256sum -c SHA256SUMS)
+          {
+            echo "## Xiaomi Mi 11 (\`venus\`) CI Summary"
+            echo ""
+            echo "- **Toolchain**: \`LLVM=1\` (pinned Clang ${LLVM_VERSION}: \`$(clang --version | head -n 1)\`)"
+            echo "- **Packaging mode**: \`${HYBRID_MODE}\`"
+            echo "- **Unit tests**: \`$(tail -n 1 "${RUNNER_TEMP}/unittest.log")\`"
+            echo "- **DTB check (\`W=1 CHECK_DTBS=y\`)**: passed (\`sm8350-xiaomi-venus.dts\` dtc warnings: $(grep -c 'sm8350-xiaomi-venus\.dts:.*Warning' "${RUNNER_TEMP}/dtb-check.log" || true) baseline \`/memory\` \`unit_address_vs_reg\`)"
+            echo ""
+            echo "### Artifacts (\`out/dist-venus/SHA256SUMS\`)"
+            echo ""
+            echo "| Artifact | Size | SHA-256 |"
+            echo "|---|---|---|"
+            while read -r sha file; do
+              sz=$(stat -c '%s' "out/dist-venus/${file}")
+              echo "| \`${file}\` | ${sz} B | \`${sha}\` |"
+            done < out/dist-venus/SHA256SUMS
+            echo ""
+            echo "### ccache statistics"
+            echo '```'
+            ccache -s
+            echo '```'
+            echo ""
+            echo "### Disk usage"
+            echo '```'
+            df -h .
+            du -sh out/ out/dist-venus/
+            echo '```'
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Upload packaged boot artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: venus-boot-artifacts-${{ github.run_number }}
+          path: |
+            out/dist-venus/boot.img
+            out/dist-venus/vendor_boot.img
+            out/dist-venus/sm8350-xiaomi-venus.dtb
+            out/dist-venus/Image
+            out/dist-venus/Image.gz
+            out/dist-venus/initramfs.cpio.lz4
+            out/dist-venus/vendor_ramdisk.cpio.lz4
+            out/dist-venus/SHA256SUMS
+          retention-days: 7
