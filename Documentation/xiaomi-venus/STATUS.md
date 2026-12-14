@@ -13,7 +13,7 @@
 
 ✅ works · 🟡 partial · ⚪ not measured · 🔴 blocked
 
-Measured on `M2011K2G` (`1` unit, `VMWARE006`), kernel `7.3.8-gd53cfe8a396f` (commit `d53cfe8a3`, `2026-12-13`) through `7.3.8-g1b13d737dcde` (commit `1b13d737d`, `2026-12-14`). Results do not transfer to other units or models.
+Measured on `M2011K2G` (`1` unit, `VMWARE006`), kernel `7.3.8-gd53cfe8a396f` (commit `d53cfe8a3`, `2026-12-13`) through `7.3.8-gb8a6666417cd` (commit `b8a666641`, `2026-12-14`). Results do not transfer to other units or models.
 
 ## 🧱 Core
 
@@ -31,7 +31,7 @@ Measured on `M2011K2G` (`1` unit, `VMWARE006`), kernel `7.3.8-gd53cfe8a396f` (co
 | ✅ | Display, backlight | Native `msm` DPU/DSI (`card1-DSI-1`, `38_08_0a`, `1440×3200 @ 120 Hz` DSC 1.1, upright `keel`/`deck`, `0` SMMU/underrun errs) & `ae94000.dsi.0` DBV `0..2047` (`7.3.8-g75d66d1538fd`, `2026-12-13`) | `60 Hz` / `90 Hz` mode switching & panel power-off/suspend untested |
 | 🟡 | Keys | `pmic_pwrkey`, `pmic_resin`, `gpio-keys` registered (`7.3.8-gd53cfe8a396f`, `2026-12-13`) | Physical keypress events untested |
 | ✅ | Touch | `stmfts_spi` `spi0.0`/`spi1.0` (`chip_id 0x3639`, `fw 0x0083`, `cfg 0x0047`, `7 MHz`), `event2` `0..1439×0..3199`, `771` IRQ `174` interrupts, `ABS_X=1419`, `ABS_Y=2444`; owner confirmed working in desktop use (`7.3.8-g1b13d737dcde`, `2026-12-14`) | Optional instrumented `evtest` capture ([issue #65](https://github.com/omnipha/linux-qualcomm-sm8350/issues/65)) |
-| ✅ | GPU | Adreno 660, GMU `v3.1.8`, `freedreno` `FD660` GLES 3.2 (`909.4 FPS` Julia / `99.9 FPS` `es2gears_wayland`, `keel`), devfreq `315–840 MHz` (`7.3.8-g0f3fe922d8c7`, `2026-12-13`) | `mesa-vulkan-drivers` + `vulkan-tools` staged in `build-venus-rootfs.sh` ([#101](https://github.com/omnipha/linux-qualcomm-sm8350/issues/101)); on-device `vulkaninfo` / Vulkan smoke test pending ([#66](https://github.com/omnipha/linux-qualcomm-sm8350/issues/66)) |
+| ✅ | GPU | Adreno 660, GMU `v3.1.8`, `freedreno` `FD660` GLES 3.2 (`909.4 FPS` Julia / `99.9 FPS` `es2gears_wayland`, `keel`), Turnip Vulkan `1.3.305` (`vkcube --wsi wayland --c 30` `RC=0`), devfreq `315–840 MHz` (`7.3.8-gb8a6666417cd`, `2026-12-14`) | |
 
 ## 📡 Connectivity
 
@@ -48,7 +48,7 @@ Measured on `M2011K2G` (`1` unit, `VMWARE006`), kernel `7.3.8-gd53cfe8a396f` (co
 |---|---|---|---|
 | ✅ | Audio | ADSP `running`, APR, Bolero/SWR, WCD9385, dual CS35L41 (`0x42` Top / `0x40` Bottom `1 kHz` loopback isolated), ALSA `card 0 [X11]`, UCM2 `Mic1` (`ADC1`/`AMIC1` `10800.9` + `ADC2`/`AMIC3` `1206.7`), `TX_MACRO` `088=0x01`/`0d0=0x0c`/`0d4=0x0c`, `Headphones` `hw:0,1` drain OK (`7.3.8-g468bd714319e`, `2026-12-14`) | Physical USB-C analog headset plug-in untested ([issue #69](https://github.com/omnipha/linux-qualcomm-sm8350/issues/69), [#96](https://github.com/omnipha/linux-qualcomm-sm8350/issues/96)) |
 | ✅ | Cameras | `camcc`, `pm8008i_l1..l7`, `cci0/1` (`i2c-4..7`), `camss` (`/dev/media0`, `video0..16`), `ov13b10 7-0036` 5 raw `4208×3120` `pgAA` frames captured (`7.3.8-g1b13d737dcde`, `2026-12-14`) | `leds-qcom-flash` `/sys/class/leds/` absent; `S5KHMX`/`S5K5E9`/`S5K3T2` deferred ([issue #71](https://github.com/omnipha/linux-qualcomm-sm8350/issues/71)) |
-| ✅ | Sensors, fingerprint | SLPI `running`, `/dev/fastrpc-sdsp`, QRTR `svc=400`; `aw8695-haptics` `FF_RUMBLE` (`998000.i2c-ml` IRQ `711 -> 823`); `/dev/goodix_fp` (`irq=194`); `ir-spi` `rc0` `/dev/lirc0` (`ir-ctl` TX OK) (`7.3.8-g1b13d737dcde`, `2026-12-14`) | `hexagonrpcd` + `iio-sensor-proxy` staged in `build-venus-rootfs.sh` ([#101](https://github.com/omnipha/linux-qualcomm-sm8350/issues/101); `trixie` `iio-sensor-proxy` `3.7-3` lacks `libssc`); on-device IMU/ALS streaming & physical feel/finger auth untested ([#70](https://github.com/omnipha/linux-qualcomm-sm8350/issues/70)) |
+| ✅ | Sensors, fingerprint | SLPI `running`, `/dev/fastrpc-sdsp`, QRTR `svc=400`; `aw8695-haptics` `FF_RUMBLE` (`998000.i2c-ml` IRQ `711 -> 823`); `/dev/goodix_fp` (`irq=194`); `ir-spi` `rc0` `/dev/lirc0` (`ir-ctl` TX OK) (`7.3.8-g1b13d737dcde`, `2026-12-14`) | `hexagonrpcd` `0.3.2-2` + `iio-sensor-proxy` `3.7-3` on-device ([#101](https://github.com/omnipha/linux-qualcomm-sm8350/issues/101)): blocked on missing `/var/lib/venus/sensors/` blobs (`sns_reg_config` -> SLPI `SNS_REG_TASK` crash) & `trixie` `iio-sensor-proxy` lacking `libssc`; IMU/ALS streaming & physical feel/finger auth untested ([#70](https://github.com/omnipha/linux-qualcomm-sm8350/issues/70)) |
 | ✅ | Battery, charger | `qcom-battmgr-{bat,usb,wls}` (`4.422 V`, `100%`, `fully-charged`), `ucsi-source-psy`, `pmk8350` VADC (`18` channels), `upower` (`7.3.8-g1b13d737dcde`, `2026-12-14`) | `time_to_full_avg` `-110` / `0x13` len `132`, `upower` temp scaling, Qi pad / `idt9412.bin` ([issue #63](https://github.com/omnipha/linux-qualcomm-sm8350/issues/63)) |
 
 ## 🔗 Evidence
