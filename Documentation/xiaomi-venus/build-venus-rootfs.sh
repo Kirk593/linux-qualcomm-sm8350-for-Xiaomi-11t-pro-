@@ -87,7 +87,7 @@ resolve_authkeys() {
 }
 
 check_host_tools() {
-	for cmd in mmdebstrap dpkg-deb chroot tar sha256sum mke2fs e2fsck img2simg clang ld.lld; do
+	for cmd in mmdebstrap dpkg-deb chroot tar sha256sum mke2fs e2fsck img2simg clang ld.lld aarch64-linux-gnu-gcc; do
 		command -v "${cmd}" >/dev/null 2>&1 || die "missing host command: ${cmd}"
 	done
 	sudo -n true 2>/dev/null || die "passwordless sudo (sudo -n) is required for mmdebstrap chroot"
@@ -192,9 +192,10 @@ install_omnipha_stack() {
 
 install_venus_overlays_and_modules() {
 	local root="$1"
-	local rb_tmp
+	local rb_tmp ssc_tmp
 
 	sudo -n "${SCRIPT_DIR}/venus-rootfs-sync" --root "${root}" --src "${SCRIPT_DIR}"
+	sudo -n "${SCRIPT_DIR}/build-venus-sensors.sh" --root "${root}" >>"${LOG}" 2>&1
 	sudo -n touch "${root}/var/lib/systemd/linger/${OMNIPHA_USER}"
 	sudo -n chroot "${root}" dconf update >>"${LOG}" 2>&1
 	sudo -n chroot "${root}" systemctl disable getty@tty1.service >>"${LOG}" 2>&1 || true
@@ -204,6 +205,13 @@ install_venus_overlays_and_modules() {
 		-Wl,--build-id=none "${REPO_ROOT}/tools/lemonadep_reboot_bootloader.c" -o "${rb_tmp}"
 	sudo -n install -m 0755 "${rb_tmp}" "${root}/sbin/reboot-bootloader"
 	rm -f "${rb_tmp}"
+
+	ssc_tmp="$(mktemp "${BUILD_DIR}/venus-ssc-probe.XXXXXX")"
+	aarch64-linux-gnu-gcc -static -O2 -Wall -Wextra -Werror \
+		"${REPO_ROOT}/tools/venus_ssc_probe.c" -o "${ssc_tmp}"
+	sudo -n install -d -m 0755 "${root}/usr/local/bin"
+	sudo -n install -m 0755 "${ssc_tmp}" "${root}/usr/local/bin/venus-ssc-probe"
+	rm -f "${ssc_tmp}"
 
 	if [ "${INSTALL_MODULES}" -eq 1 ] && [ -f "${KERNEL_OUT}/.config" ]; then
 		local krel
@@ -266,9 +274,13 @@ verify_rootfs_contract() {
 		usr/local/sbin/venus-kernel-update \
 		usr/local/sbin/venus-ufs-verify \
 		usr/local/sbin/venus-rootfs-sync \
-		usr/local/sbin/gadget-setup.sh; do
+		usr/local/sbin/gadget-setup.sh \
+		usr/local/bin/venus-ssc-probe; do
 		sudo -n test -x "${root}/${bin}" || die "missing executable in rootfs: /${bin}"
 	done
+	if command -v qemu-aarch64 >/dev/null 2>&1; then
+		qemu-aarch64 "${root}/usr/local/bin/venus-ssc-probe" --self-test >>"${LOG}" 2>&1 || die "venus-ssc-probe self-test failed"
+	fi
 	sudo -n test -s "${root}/usr/share/vulkan/icd.d/freedreno_icd.json" || die "missing freedreno Vulkan ICD JSON"
 	sudo -n test -s "${root}/usr/lib/aarch64-linux-gnu/libvulkan_freedreno.so" || die "missing freedreno Vulkan ICD library"
 	sudo -n test -f "${root}/usr/lib/systemd/system/hexagonrpcd.service" || die "missing hexagonrpcd.service"
@@ -276,6 +288,9 @@ verify_rootfs_contract() {
 	sudo -n test -f "${root}/etc/systemd/system/hexagonrpcd.service.d/override.conf" || die "missing hexagonrpcd.service.d/override.conf"
 	sudo -n test -L "${root}/etc/systemd/system/default.target.wants/hexagonrpcd.service" || die "hexagonrpcd.service not enabled in default.target.wants"
 	sudo -n test -d "${root}/var/lib/venus/sensors" || die "missing /var/lib/venus/sensors"
+	sudo -n test -s "${root}/var/lib/venus/sensors/sensors/sns_reg.conf" || die "missing /var/lib/venus/sensors/sensors/sns_reg.conf"
+	sudo -n test -d "${root}/var/lib/venus/sensors/sensors/config" || die "missing /var/lib/venus/sensors/sensors/config"
+	sudo -n test -d "${root}/var/lib/venus/sensors/sensors/registry" || die "missing /var/lib/venus/sensors/sensors/registry"
 	while IFS= read -r link; do
 		local target
 		target="$(sudo -n readlink "${link}")"

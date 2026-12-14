@@ -73,6 +73,21 @@ if [ -n "${SRC}" ] && [ -d "${SRC}" ]; then
 		install -d -m 0755 "${ROOT}/usr/local/sbin"
 		install -m 0755 "${repo_root}/Documentation/oneplus-lemonadep/gadget-setup.sh" "${ROOT}/usr/local/sbin/gadget-setup.sh"
 	fi
+	if [ -x "${SRC}/venus-ssc-probe" ]; then
+		install -d -m 0755 "${ROOT}/usr/local/bin"
+		install -m 0755 "${SRC}/venus-ssc-probe" "${ROOT}/usr/local/bin/venus-ssc-probe"
+	elif [ -n "${repo_root}" ] && [ -f "${repo_root}/tools/venus_ssc_probe.c" ] && command -v aarch64-linux-gnu-gcc >/dev/null 2>&1; then
+		install -d -m 0755 "${ROOT}/usr/local/bin"
+		aarch64-linux-gnu-gcc -static -O2 -Wall -Wextra -Werror \
+			"${repo_root}/tools/venus_ssc_probe.c" -o "${ROOT}/usr/local/bin/venus-ssc-probe"
+		chmod 0755 "${ROOT}/usr/local/bin/venus-ssc-probe"
+	fi
+	if [ -x "${SRC}/build-venus-sensors.sh" ] && command -v bash >/dev/null 2>&1; then
+		if [ ! -s "${ROOT}/var/lib/venus/sensors/sensors/sns_reg.conf" ] || \
+		   grep -q '^# VENUS_SENSOR_PLACEHOLDER' "${ROOT}/var/lib/venus/sensors/sensors/sns_reg.conf" 2>/dev/null; then
+			"${SRC}/build-venus-sensors.sh" --root "${ROOT:-/}" >/dev/null
+		fi
+	fi
 	if [ -d "${SRC}/ucm2/Qualcomm/sm8250/Xiaomi-Mi-11" ]; then
 		install -d -m 0755 \
 			"${ROOT}/usr/share/alsa/ucm2/Qualcomm/sm8250/Xiaomi-Mi-11" \
@@ -106,7 +121,8 @@ install -d -m 0755 \
 	"${ROOT}/etc/systemd/timesyncd.conf.d" \
 	"${ROOT}/etc/systemd/user.conf.d" \
 	"${ROOT}/var/lib/systemd/linger" \
-	"${ROOT}/var/lib/venus/sensors"
+	"${ROOT}/var/lib/venus/sensors/sensors/config" \
+	"${ROOT}/var/lib/venus/sensors/sensors/registry"
 
 cat > "${ROOT}/etc/modprobe.d/venus-remoteproc.conf" <<'EOF'
 # Prevent udev coldplug from auto-booting ADSP/MPSS before USB gadget, SSH,
@@ -566,6 +582,7 @@ Wants=venus-remoteproc.service
 Environment="hexagonrpcd_device=/dev/fastrpc-sdsp"
 Environment="hexagonrpcd_dsp=sdsp"
 Environment="hexagonrpcd_fw_dir=/var/lib/venus/sensors/"
+ExecCondition=/bin/sh -c 'test -s /var/lib/venus/sensors/sensors/sns_reg.conf && ! grep -q "^# VENUS_SENSOR_PLACEHOLDER" /var/lib/venus/sensors/sensors/sns_reg.conf'
 ExecStartPre=/bin/sh -c 'w=0; while [ ! -r /dev/fastrpc-sdsp ] && [ "$w" -lt 50 ]; do sleep 0.2; w=$((w + 1)); done'
 Restart=always
 RestartSec=2

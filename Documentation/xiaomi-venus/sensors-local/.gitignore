@@ -1,0 +1,7 @@
+# Keep owner-staged stock sensor blobs out of git (AGENTS.md privacy/blob rule).
+sensors/
+*.conf
+*.json
+*.bin
+*.txt
+!README.md

@@ -363,17 +363,20 @@ ir-ctl -d /dev/lirc0 -S nec:0x10ef00ff
 ```
 
 # 5. SLPI HexagonRPC + sensor streaming over QRTR svc=400 (#101):
-ls -la /dev/fastrpc-sdsp /var/lib/venus/sensors/
+ls -la /dev/fastrpc-sdsp /var/lib/venus/sensors/sensors/
 systemctl status hexagonrpcd --no-pager
 journalctl -b 0 -u hexagonrpcd --no-pager -n 40
 qrtr-lookup | grep -iE '400|sensor|ssc' || qrtr-lookup
+/usr/local/bin/venus-ssc-probe --list
+/usr/local/bin/venus-ssc-probe --stream accel --rate 10 --count 5
+/usr/local/bin/venus-ssc-probe --stream ambient_light --rate 5 --count 5
 systemctl status iio-sensor-proxy --no-pager || true
 timeout 10 monitor-sensor || true
 ```
 
 Note on sensor userspace (`#101`):
-- `hexagonrpcd.service` is configured via `/etc/systemd/system/hexagonrpcd.service.d/override.conf` to run `/usr/bin/hexagonrpcd` with `hexagonrpcd_device=/dev/fastrpc-sdsp`, `hexagonrpcd_dsp=sdsp`, and `hexagonrpcd_fw_dir=/var/lib/venus/sensors/` after `venus-remoteproc.service`. If `journalctl -u hexagonrpcd` shows SLPI requesting sensor registry/config files under `/var/lib/venus/sensors/sensors/`, note the missing paths for follow-up staging.
-- Debian `trixie` `iio-sensor-proxy` (`3.7-3`) is compiled without `libssc` (`iio-sensor-proxy` in `trixie` only binds kernel IIO/hwmon/input drivers). If `monitor-sensor` reports no sensors over QRTR `svc=400`, confirm whether `svc=400` responds directly over `AF_QIPCRTR` or install a `libssc`-enabled `iio-sensor-proxy` / `ssccli` build to capture live IMU/ALS streaming samples.
+- `hexagonrpcd.service` is configured via `/etc/systemd/system/hexagonrpcd.service.d/override.conf` to run `/usr/bin/hexagonrpcd` with `hexagonrpcd_device=/dev/fastrpc-sdsp`, `hexagonrpcd_dsp=sdsp`, and `hexagonrpcd_fw_dir=/var/lib/venus/sensors/` after `venus-remoteproc.service`, guarded by `ExecCondition` until non-placeholder stock files exist at `/var/lib/venus/sensors/sensors/sns_reg.conf`. Use [`build-venus-sensors.sh`](build-venus-sensors.sh) and [`sensors-local/README.md`](sensors-local/README.md) on the host to stage stock `/vendor/etc/sensors/sns_reg_config`, `/vendor/etc/sensors/config/*`, and `/mnt/vendor/persist/sensors/registry/*` outside git before building or syncing the rootfs.
+- Debian `trixie` `iio-sensor-proxy` (`3.7-3`) is compiled without `libssc` (`iio-sensor-proxy` in `trixie` only binds kernel IIO/hwmon/input drivers and restricts address families to `AF_UNIX AF_LOCAL AF_NETLINK`). [`tools/venus_ssc_probe.c`](../../tools/venus_ssc_probe.c) provides a self-contained static `arm64` binary staged at `/usr/local/bin/venus-ssc-probe` that speaks QMI+Protobuf (`SNS_CLIENT_API_V01`) directly to QRTR `svc=400` (`--list`, `--stream`, `--self-test`).
 
 ---
 
