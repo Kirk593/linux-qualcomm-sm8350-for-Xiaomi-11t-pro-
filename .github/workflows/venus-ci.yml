@@ -111,13 +111,18 @@ jobs:
           ln -sf /usr/bin/ccache "${RUNNER_TEMP}/ccache-bin/clang"
           ln -sf /usr/bin/ccache "${RUNNER_TEMP}/ccache-bin/clang-${LLVM_VERSION}"
           ln -sf /usr/bin/ccache "${RUNNER_TEMP}/ccache-bin/aarch64-linux-gnu-gcc"
-          echo "${RUNNER_TEMP}/ccache-bin" >> "${GITHUB_PATH}"
-          echo "/usr/lib/llvm-${LLVM_VERSION}/bin" >> "${GITHUB_PATH}"
-          echo "${RUNNER_TEMP}/dtschema-venv/bin" >> "${GITHUB_PATH}"
-          echo "${RUNNER_TEMP}/mkbootimg-bin" >> "${GITHUB_PATH}"
+          {
+            echo "${RUNNER_TEMP}/dtschema-venv/bin"
+            echo "${RUNNER_TEMP}/mkbootimg-bin"
+            echo "/usr/lib/llvm-${LLVM_VERSION}/bin"
+            echo "${RUNNER_TEMP}/ccache-bin"
+          } >> "${GITHUB_PATH}"
 
       - name: Verify pinned LLVM-${{ env.LLVM_VERSION }} and dtschema versions
         run: |
+          echo "PATH=${PATH}"
+          command -v clang
+          test "$(command -v clang)" = "${RUNNER_TEMP}/ccache-bin/clang"
           clang --version
           clang --version | grep -q "clang version ${LLVM_VERSION}\."
           ld.lld --version
@@ -185,6 +190,11 @@ jobs:
             test -f "out/dist-venus/${f}"
           done
           (cd out/dist-venus && sha256sum -c SHA256SUMS)
+          echo "=== ccache -s ==="
+          ccache -s
+          echo "=== Disk usage ==="
+          df -h .
+          du -sh out/ out/dist-venus/
           {
             echo "## Xiaomi Mi 11 (\`venus\`) CI Summary"
             echo ""
