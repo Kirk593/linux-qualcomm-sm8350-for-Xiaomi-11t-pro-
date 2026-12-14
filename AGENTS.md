@@ -90,6 +90,7 @@ Facts per phone. Do not re-measure, use them. Add a block for each new phone.
 - You may flash `boot_*`, `vendor_boot_*`, `dtbo_*`, `vbmeta_*` and `userdata`. Never write boot-chain firmware partitions (`xbl*`, `abl*`, `tz*`, `hyp*`, `aop*`, `devcfg*`, `keymaster*`, `cpucp*`, `imagefv*`, `qupfw*`, `shrm*`, `uefisecapp*`, `multiimgoem*`, `featenabler*`, `dsp*`, `modem*`, `bluetooth*`) or calibration (`persist`, `persistbak`, `modemst1/2`, `fsg`, `fsc`, `devinfo`, `secdata`).
 - Stock backups: 57 partition images with SHA-256 on the build host under `~/phone-second-life-data/mb015/backups/2026-12-13-twrp-readonly/parts/`.
 - Stock device tree: Xiaomi ships no DTS sources. Evidence is the decompiled live tree of the running stock kernel in the `phone-second-life` repository, `devices/mb015/stock-config/2026-12-13/recovery/` (private). Stock kernel drivers: `~/github_repos/Xiaomi_Kernel_OpenSource`, branch `venus-r-oss`.
+- Prior art for this SoC family (Mi 11 Pro port, unmerged Mi 11 Ultra DTS, sm8350-mainline fork): [Documentation/xiaomi-venus/REFERENCES.md](Documentation/xiaomi-venus/REFERENCES.md). Read it before building something new.
 - Issues carry the `device:venus` label. Never work on `device:lemonadep` issues from a venus assignment and vice versa.
 - No device tree and no mainline boot yet. Everything is unmeasured.
 
