@@ -34,7 +34,8 @@ REQUIRED_WAIT = "rootwait"
 
 
 def active_slot() -> str:
-    cmdline = open("/proc/cmdline", "r", encoding="utf-8").read()
+    with open("/proc/cmdline", "r", encoding="utf-8") as f:
+        cmdline = f.read()
     m = re.search(r"(?:^|\s)androidboot\.slot_suffix=_?([ab])(?:\s|$)", cmdline)
     return m.group(1) if m else "b"
 
@@ -47,7 +48,8 @@ def find_part_dev(partlabel: str) -> str:
         uev = f"/sys/class/block/{name}/uevent"
         if not os.path.isfile(uev):
             continue
-        txt = open(uev, "r", encoding="utf-8", errors="ignore").read()
+        with open(uev, "r", encoding="utf-8", errors="ignore") as f:
+            txt = f.read()
         if f"PARTNAME={partlabel}\n" in txt:
             return f"/dev/{name}"
     raise RuntimeError(f"Partition PARTLABEL={partlabel} not found")
@@ -87,7 +89,8 @@ def fetch_to_file(src: str, dst: str) -> str:
 
 
 def validate_boot_v3(path: str, require_panic: bool) -> str:
-    raw = open(path, "rb").read(4096)
+    with open(path, "rb") as f:
+        raw = f.read(4096)
     fields = BOOT_V3.unpack_from(raw, 0)
     magic, ksz, rsz, os_ver, hdr_sz = fields[0:5]
     hdr_ver = fields[9]
@@ -223,10 +226,11 @@ def main() -> int:
         if args.sha256sums:
             sfile = os.path.join(work, "SHA256SUMS")
             fetch_to_file(args.sha256sums, sfile)
-            for line in open(sfile, "r", encoding="utf-8"):
-                parts = line.strip().split()
-                if len(parts) == 2:
-                    sums[os.path.basename(parts[1])] = parts[0].lower()
+            with open(sfile, "r", encoding="utf-8") as sf:
+                for line in sf:
+                    parts = line.strip().split()
+                    if len(parts) == 2:
+                        sums[os.path.basename(parts[1])] = parts[0].lower()
 
         boot_img = os.path.join(work, "boot.img")
         boot_sha = fetch_to_file(args.boot, boot_img)
