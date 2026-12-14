@@ -222,3 +222,81 @@ Measured on unit `M2011K2G` (`VMWARE006`, `boot_id` `3b7ccf18-1a77-4999-9dea-163
 - **ADSP boot & peripheral gadget persistence (`venus-remoteproc.service`):**
   - ADSP firmware + PD JSON maps (`adsp.mdt`, `adsp.b00..b25`, `adspr.jsn`, `adspua.jsn`) staged read-only from `modem_b` into `/lib/firmware/qcom/sm8350/`; `qcom_q6v5_pas` blacklisted from udev coldplug via `/etc/modprobe.d/venus-remoteproc.conf` and ordered after `ssh.service` via `venus-remoteproc.service` before `venus-boot-ok.service`.
   - `remoteproc0` (`adsp`) transitioned `running` at `4.725 s` with `PDR: Indication received from msm/adsp/charger_pd, state: 0x1fffffff` at `4.758 s`; `venus-adsp-usb-recover.sh` cleanly rebound `a600000.usb` (`/run/adsp-usb-recover.log`: `a600000.usb state=configured`), restoring `1d6b:0104` (`rndis usb0` on `172.16.42.1/24` + `acm.usb0` -> `/dev/ttyGS0`) on `Bus 003` (`4.7 s` reconnect gap in host `dmesg`), `venus-boot-ok` created `/run/boot-ok` at `11.964 s`, `ssh` active, and `0` failed systemd units.
+
+## STMicroelectronics FTS5 SPI Touchscreen (`M2011K2G`, `7.3.8-gbd43d5fc456f`, `2026-12-13`, Issue `#65`)
+
+Measured on unit `M2011K2G` (`VMWARE006`, `boot_id` `03fe0aba-a60e-4bdc-9b73-74fa354b6834`) running `7.3.8-gbd43d5fc456f` (commit `bd43d5fc4`, `2026-12-13`, OTA-updated onto slot `_b` `/dev/sde38` and `/dev/sde50` with `/lib/modules/7.3.8-gbd43d5fc456f` and verified by `/usr/local/sbin/venus-ufs-verify`, `0` failed systemd units, `/run/boot-ok` present):
+
+- **Artifact SHA-256 (`out/dist-venus/SHA256SUMS`):**
+  - `Image`: `8713821611408c9a4b27da62b880c2e9156ca522472ffa985f9f46f07b5f57d3`
+  - `sm8350-xiaomi-venus.dtb` (hybrid, `435,404` B padded to `476,052` B): `f5c6af5351368d98cfb1317c2ae4f966331ec5d0664e2c776f8db76e3a32d808`
+  - `boot.img` (`23,199,744` B): `3ed55c8bd43f96d264dca5bcae98b5236c71ad0047199b2934a76135068fef46`
+  - `vendor_boot.img` (`100,663,296` B): `a5cb3539f7da0a392bb246560e8b705ac2982ac8c9bfbae108bd65f5f6798f46`
+  - `modules.tar.gz`: `52c76ebacf19c00dc014e0f4842ed4a0fa7f377bcd906f26d16833d34e9d15a7`
+- **Upstream `stmfts` non-applicability & driver architecture (`drivers/input/touchscreen/stmfts_spi.c`):**
+  - Upstream `drivers/input/touchscreen/stmfts.c` supports older FTM3/FTM4 controllers over I2C only (`0x80`/`0x86` opcodes, `0x02..0x05`/`0x10`/`0x11` event IDs). Xiaomi Mi 11 uses an STMicroelectronics **FTM5 (FTS v5.21)** controller over 4-wire SPI (`0xFB`/`0xFA` HW register access with 1 dummy byte, `0xA7` framebuffer read, `0x87` FIFO read, `0xA0` scan mode, `0xA4` system command, FTM5 events `0x03`/`0x13`/`0x23`/`0x33`/`0x43`/`0xF3`).
+  - `CONFIG_TOUCHSCREEN_STMFTS_SPI=y` (`st,ftm5-spi`) implements DMA-safe full-duplex SPI transfers, hardware reset + 4-wire SPI fallback, `SysInfo` readback, incremental MT-B slot reporting (`INPUT_MT_DIRECT` without `INPUT_MT_DROP_UNUSED`), and `devm_request_threaded_irq` (`IRQF_ONESHOT`).
+- **QUPv3 SE11 SPI, GPI DMA, pinctrl & regulators:**
+  - Enabled `gpi_dma1` (`a00000.dma-controller-ml`, `dma0chan0..15`, `iommu group 9`), `qupv3_id_1` (`ac0000.geniqup-ml`, `iommu group 10`), and `spi11` (`a8c000.spi-ml`, `qup11` on `gpio48..51`, `qup_opp_table_100mhz` on `RPMHPD_CX`). SE11 operates in `GENI_SE_FIFO`/`GENI_SE_DMA` mode (`GICv3 388`, `21` interrupts) with zero SPI/SMMU errors; stock `/soc/spi@a8c000` is neutralized in `tools/venus_hybrid_dtb.py` so `dtbo_b[31]` merges cleanly and `gcc` no longer waits on `a8c000.spi` `sync_state()`.
+  - Regulators & GPIOs (`hwlevel=MP`): `vdd` = `vreg_l2c_1p8` (`1,800,000` uV, `enabled`), `avdd` = `touch_avdd` (`gpio = <&tlmm 132 GPIO_ACTIVE_HIGH>`, `3,300,000` uV, `enabled`; stock `/soc/touch_avddsource_vreg` pre-disabled), `reset-gpios` = `gpio22` (`out high`), IRQ = `gpio23` (`in high`, `IRQ_TYPE_LEVEL_LOW`).
+- **Measured SPI probe, chip ID / FW readback, IRQ & `/dev/input/event2` capabilities:**
+  - `dmesg`: `stmfts_spi spi0.0: ST FTS5 SPI chip_id=0x3639 fw=0x0083(hw 0x0083) cfg=0x0047 proj=0x0000 res=3199x1439 irq=148 freq=7000000`.
+  - Sysfs (`/sys/bus/spi/devices/spi0.0/`): `chip_id=0x3639`, `fw_version=0x0083 (hw 0x0083, svn 0x4654)`, `cfg_version=0x0047 (project 0x0000, cx 0xffff)`, `resolution=3199x1439 (tx=16 rx=36)`.
+  - `/proc/bus/input/devices` (`event2`, `stmfts_spi`, `Bus=001c Vendor=0483 Product=3639 Version=0083`, `Phys=spi0.0/input0`, `INPUT_PROP_DIRECT`): `BTN_TOUCH`, `ABS_X`/`ABS_MT_POSITION_X` `0..1439`, `ABS_Y`/`ABS_MT_POSITION_Y` `0..3199`, `ABS_MT_SLOT` `0..9`, `ABS_MT_TOUCH_MAJOR` `0..1439`, `ABS_MT_TOUCH_MINOR` `0..3199`, `ABS_MT_ORIENTATION` `-90..90`, `ABS_MT_TRACKING_ID` `0..65535`; attached to `seat0` in `libinput list-devices`.
+  - `/proc/interrupts`: `148: 0 ... msmgpio 23 Level spi0.0`.
+- **Pending supervised verification:** Live `evtest` finger touch events (`ABS_MT_POSITION_X/Y` and `IRQ 148` increment) were not captured in this unattended run because no human operator was present at `M2011K2G` (`IRQ 148` count `0` and `0` events = no physical touch applied).
+
+## WCN6855 / QCA6490 WLAN & Bluetooth (`M2011K2G`, `7.3.8-g760b332eef7a`, `2026-12-14`, Issue `#68`)
+
+- **Build & Artifacts (`--hybrid-dtb`, commit `760b332ee`, `2026-12-14`):**
+  - `Image` SHA-256: `8230bee02e0f326ce9fdc65c158df777078a1e8a19fb7aa414e8025d99f617fd`
+  - `Image.gz` SHA-256: `dccbc332b7696fd57876b53b1e8a44cd9bcc69d975a36604f7b7d8521bacd67b`
+  - `sm8350-xiaomi-venus.dtb` (`436,427` B hybrid DTB, padded `476,052` B) SHA-256: `2ff3604477eb0455dfcadb652b2df7861a5495d3f567b6a15b965b5dbae17e5f`
+  - `boot.img` (`23,199,744` B) SHA-256: `838a8d19b0a9c47176dbcfe11f11f155e099a76e83fea31237a75a5ecb4fefbf`
+  - `vendor_boot.img` (`100,663,296` B) SHA-256: `66129703194ff67fa696fceea83ac2e0feb51766ec97f3ae3382ee0dde3e727a`
+  - `modules.tar.gz` SHA-256: `2ca9379500d3657070d617045bf247e26164bbe4226181474816f668d5b03c90`
+  - Unit check: `python3 -m unittest -v tools.test_venus_hybrid_dtb` passed (`Ran 1 test ... OK`); `sm8350-xiaomi-venus.dtb` compiled with `W=1` without new warnings.
+- **Cold-boot validation (`boot_id` `fcc8d37b-200e-4839-b427-19ef203350e0`):**
+  - `systemctl is-system-running` = `running`, `0` failed units (`venus-wifi-init`, `venus-bt-init`, `venus-remoteproc`, `venus-boot-ok` all `active (exited)`; `bluetooth`, `NetworkManager`, `deck` `active (running)`), `/run/boot-ok` present.
+  - `tainted=0`, `0` SMMU faults, `0` kernel warnings; `devices_deferred` contains only `6046000.replicator` and `6b06000.replicator`.
+  - Enabled regulators for PCIe/WCN6855: `vreg_l5b_0p88` (`880 mV`), `vreg_l6b_1p2` (`1200 mV`), `vreg_s2e_0p85` (`852 mV`), `vreg_l7e_2p8` (`2800 mV`), `vreg_s10b_1p8` (`1800 mV`), `vreg_s1c_1p86` (`1808 mV`), `vreg_s11b_0p95` (`752 mV`), `vreg_s12b_1p25` (`1224 mV`).
+- **Staged stock firmware on target `userdata` rootfs (read-only from `modem_b` & `bluetooth_b`, untracked outside git):**
+  - `/lib/firmware/ath11k/WCN6855/hw1.1/amss.bin` (`5,236,304` B, SHA-256 `ef5dab508cc6e78ffc1df96c02d608f6ff5c5c4f4f68235c9a30ee33cf7dd080`)
+  - `/lib/firmware/ath11k/WCN6855/hw1.1/board.bin` (from `bd_k2.elf`, `59,880` B, SHA-256 `0675ec343ae03ae14e3595993c431935c470ab4adcca21f65009858990bdc607`)
+  - `/lib/firmware/ath11k/WCN6855/hw1.1/m3.bin` (`266,684` B, SHA-256 `4f5ef09b8aa3174077316b511c0141b25d7c6479d957599f6a4b992985f2ea4e`)
+  - `/lib/firmware/ath11k/WCN6855/hw1.1/regdb.bin` (`24,278` B, SHA-256 `3f549885dffeb67acd602e236ccfa815d33d03dd1b0d12aaca5557334a9e38bf`)
+  - `/lib/firmware/qca/hpbtfw10.tlv` (`192,260` B, SHA-256 `8f0eeaab0addc98e2c473344f69d413a6876cca88d42f09d1f5dbaa19ba60985`)
+  - `/lib/firmware/qca/hpnv10.bin` (`6,041` B, SHA-256 `6e6f04008b8f05610d144377aad5be4d81dfda61cf4fdf6b5c0918e2fe3624c9`, plus `hpnv10.b*` files)
+- **PCIe0 & `ath11k_pci` WLAN measurement:**
+  - `qcom-pcie 1c00000.pcie-ml`: `PCIe Gen.2 x1 link up` (`0000:00:00.0` `17cb:010c` at `5.0 GT/s`, `iommu=19`; `0000:01:00.0` `17cb:1103` at `5.0 GT/s`, max `8.0 GT/s`, `iommu=19`, `BAR 0 [mem 0x60400000-0x605fffff 64bit]`, `32` MSI vectors, `mhi0` `Mission mode`).
+  - `ath11k_pci 0000:01:00.0`: `wcn6855 hw1.1`, `chip_id 0x0`, `chip_family 0xb`, `board_id 0xff`, `soc_id 0x400c0110`, `fw_version 0x110e8104`, `fw_build_id WLAN.HSP.1.1.c3-00260-QCAHSPSWPL_V1_V2_SILICONZ-1.507839.2` (`2022-06-29 10:27`), interface `wlp1s0` (renamed from `wlan0`), `qcom_pcie_global_irq0` (`1`) + MHI MSI IRQ activity (`8`, `32`).
+  - `/sys/kernel/debug/ath11k/pci-0000:01:00.0/soc_dp_stats` active with `0` RXDMA/REO/HAL errors (`mac0`, `sram` debugfs entries present; `fw_stats/pdev_stats` unavailable in idle unassociated state).
+  - `iw dev wlp1s0 scan`: `49` BSS discovered (`42` on `2.4 GHz`, `7` on `5 GHz`, `0` on `6 GHz`; signal `-89.0` to `-61.0 dBm`), `phy0` advertising 2x2 HE (`1024-QAM`, MCS `0..11`).
+- **UART18 & `hci0` Bluetooth measurement:**
+  - `890000.serial`: `ttyHS1` (`irq 158`), `qcom,wcn6855-bt` (`Product ID 0x13`, `SOC 0x400c0110`, `ROM 0x100`, `Patch 0x1017`, `BTFM.HSP.1.0.0-00893-QCAHSPROMZ-1.445309.1`).
+  - `venus-bt-init` sets a deterministic locally-administered public `BD_ADDR` via `btmgmt` (after `hpnv10.bin` left the public address unset); `hci0` is `UP RUNNING` (`BT 5.2 (0xb)`, `LMP Subversion 0x3b05`, `Qualcomm (29)`, empty `missing options`).
+  - `btmgmt --timeout 8 --index 0 find`: `rc=0`, `307` events (`79` unique devices; `LE Random: 271`, `LE Public: 36`; RSSI `-110` to `-45 dBm`).
+- **Regression checks & open remainder:**
+  - `cpufreq` (`1804800`/`710400`/`844800`), `3d00000.gpu` (`315000000`), `card1-DSI-1` (`connected`), `remoteproc0` (`running`), `typec/port0` (`host [device]`, `source [sink]`), and `a600000.usb` (`configured`) remained green.
+  - Unverified / blocked on host credentials: WPA2/3 association, DHCP lease, SSH over WLAN, and `iperf3` throughput (no AP credentials available in the unattended `VMWARE006` environment).
+
+## Audio Cold-Boot Bring-up & Capture Investigation (`M2011K2G`, `7.3.8-g9da71355bab0-dirty`, `2026-12-14`, Issue `#69`)
+
+Measured on unit `M2011K2G` (`VMWARE006`, `boot_id` `e350fa39-69d8-481f-a67d-7fdd9f763b77`) running `7.3.8-g9da71355bab0-dirty` (branch `issue-69-xiaomi-venus-audio` from `9da71355b`, `2026-12-14`, OTA-updated onto slot `_b` `/dev/sde38` and `/dev/sde50` via `venus-kernel-update`, `0` failed systemd units, `/run/boot-ok` present, `0` deferred audio devices):
+
+- **Artifact SHA-256 (`out/dist-venus/SHA256SUMS.ota` for `boot_id` `e350fa39-...`):**
+  - `boot.img` (`23,199,744` B): `0a95e5bbe847e596d1cd29b46e3fa3a9cd0def16f1a521c972eb1f0fa28575b2`
+  - `vendor_boot.img` (`100,663,296` B, hybrid DTB#0 `448,962` B padded to `476,052` B): `8e84175f149bf4f86ebcdbfae1418b1c024ed55bb7fc5f9a6aa3c10590d30ad6`
+  - `modules.tar.gz`: `eb705d7e8a466e903f62d2ea20cbe0f353467f5ee9669fe10a9f1146f3795d61`
+- **DT / driver changes:**
+  - `arch/arm64/configs/omnipha_sm8350_defconfig`: enabled `CONFIG_SND_SOC_CS35L41_I2C=m` (selecting `CONFIG_FW_CS_DSP=m`, `CONFIG_SND_SOC_WM_ADSP=m`, `CONFIG_SND_SOC_CS35L41_LIB=m`, `CONFIG_SND_SOC_CS35L41=m`).
+  - `arch/arm64/boot/dts/qcom/sm8350-xiaomi-venus.dts` & `tools/venus_hybrid_dtb.py`: wired `&q6afedai` (`TERTIARY_MI2S_RX` `sd-lines = <1>`, `TERTIARY_MI2S_TX` `sd-lines = <0>`), `lpass_audiocc@3300000`, `lpass_tlmm@33c0000` (including `dmic45_active` on `gpio12`/`gpio13` `dmic3_clk`/`dmic3_data`), Bolero `rxmacro`/`txmacro`/`vamacro`, SoundWire `swr1`/`swr2` (`wcd_rx@0,4`, `wcd_tx@0,3`), `wcd938x` (`gpio88` reset, `2.75 V` micbias `1..4`, `vreg_s10b_1p8` + `vreg_bob`), dual `cirrus,cs35l41` on `i2c8@a80000` (`speaker-amp@40` `Bottom Speaker`, `gpio15` reset, `irq 44`; `speaker-amp@42` `Top Speaker`, `gpio42` reset, `irq 116`; `speaker-amp@40` ordered before `speaker-amp@42` because `0-0042` returns `-ENXIO` while `0-0040` holds reset low), `tert_mi2s_active`/`sleep` (`gpio120..122,124`), and `qcom,sm8250-sndcard` (`model = "Xiaomi Mi 11"`), plus ALSA UCM2 profile files under `Documentation/xiaomi-venus/ucm2/` (provisional pending `alsa-ucm-conf` and verified mic path).
+  - `sound/soc/codecs/cs35l41.c`: switched `OTP_BOOT_DONE` poll to `read_poll_timeout()` so transient `-ENXIO` while exiting reset retries cleanly up to `100 ms`.
+  - `sound/soc/qcom/sm8250.c`: configured `TERTIARY_MI2S_RX` across all codec DAIs (`snd_soc_dai_set_fmt`, `CS35L41_CLKID_SCLK` `1.536 MHz` sysclk, and per-amp RX slot maps `{0, 1}` / `{1, 0}`).
+- **Cold-boot probe & ALSA registration (`boot_id` `e350fa39-...`):**
+  - `cs35l41 0-0040` and `cs35l41 0-0042` both probed automatically (`Cirrus Logic CS35L41 (35a40), Revision: B2`); `remoteproc0` (`adsp.mdt`, `8780` B) reached `running`, creating APR services `4:3`, `4:4`, `4:7`, `4:8`; `wcd938x_codec audio-codec-ml` bound `sdw:2:0:0217:010d:00:4` (`swr1`) and `sdw:3:0:0217:010d:00:3` (`swr2`); `lpass_tlmm` muxed `gpio0..9,12..14`; `vreg_s10b_1p8` (`1.8 V`, `5` users) and `vreg_bob` (`3.032 V`, `5` users) stayed active.
+  - Registered ALSA card `0 [X11]: sm8250 - Xiaomi Mi 11` with `MultiMedia1` (`hw:0,0`), `MultiMedia2` (`hw:0,1`), and `MultiMedia3` (`hw:0,2`) for both playback and capture.
+- **Capture diagnosis & pending verification:**
+  - `arecord -D hw:0,2 -r 48000 -f S16_LE -d 2` recorded only HPF step decay on `TX_MACRO` `DMIC0..7` (`[-7098, 0]`, `-22403` at `TX_DEC0 Volume = 100`), `[0, 0]` on `VA_CODEC_DMA_TX_0`, and `[0, 0]` on `WCD9385` `ADC1`/`ADC2` (`SWR_MIC`) even during low-volume (`Digital PCM Volume = 657`, `Analog = 2`) `1 kHz` `aplay -D hw:0,0` speaker playback.
+  - Register dump of `3220000.codec-ml-tx_macro` during `SWR_MIC` capture showed `088` (`CDC_TX_TOP_CSR_SWR_CTRL`) = `0x00000000` and `0d0`/`0d4` (`SWR_AMIC0/1_CTL`) = `0x0e` (upstream `lpass-tx-macro.c` omits SM8350 Bolero v2.0 `SWR_CTRL` enable & `AMIC0/1` divider setup).
+  - Updated `sound/soc/codecs/lpass-tx-macro.c` for `qcom,sm8350`/`qcom,lahaina` `SWR_MIC` (`0x0088 |= 0x01`, `0x00d0`/`0x00d4 = 0x0c`, `0x00c0..0x00cc = 0x00`), rebuilt `snd-soc-lpass-tx-macro.ko`, and installed via `venus-kernel-update`. On subsequent `systemctl reboot`, USB `usb 3-2` disconnected (`02:17:57`) and did not re-enumerate (`lsusb`, `fastboot devices`, `ssh` absent in unattended setup), leaving post-patch AMIC capture, physical speaker acoustic confirmation, and `alsaucm` (`alsa-ucm-conf` missing on rootfs) open for verification after physical recovery.

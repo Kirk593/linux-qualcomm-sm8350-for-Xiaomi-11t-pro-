@@ -13,7 +13,7 @@
 
 ✅ works · 🟡 partial · ⚪ not measured · 🔴 blocked
 
-Measured on `M2011K2G` (`1` unit, `VMWARE006`), kernel `7.3.8-gd53cfe8a396f` (commit `d53cfe8a3`, `2026-12-13`) through `7.3.8-g5c44e84012cd` (commit `5c44e8401`, `2026-12-14`). Results do not transfer to other units or models.
+Measured on `M2011K2G` (`1` unit, `VMWARE006`), kernel `7.3.8-gd53cfe8a396f` (commit `d53cfe8a3`, `2026-12-13`) through `7.3.8-g760b332eef7a` (commit `760b332ee`, `2026-12-14`). Results do not transfer to other units or models.
 
 ## 🧱 Core
 
@@ -30,14 +30,14 @@ Measured on `M2011K2G` (`1` unit, `VMWARE006`), kernel `7.3.8-gd53cfe8a396f` (co
 |---|---|---|---|
 | ✅ | Display, backlight | Native `msm` DPU/DSI (`card1-DSI-1`, `38_08_0a`, `1440×3200 @ 120 Hz` DSC 1.1, upright `keel`/`deck`, `0` SMMU/underrun errs) & `ae94000.dsi.0` DBV `0..2047` (`7.3.8-g75d66d1538fd`, `2026-12-13`) | `60 Hz` / `90 Hz` mode switching & panel power-off/suspend untested |
 | 🟡 | Keys | `pmic_pwrkey`, `pmic_resin`, `gpio-keys` registered (`7.3.8-gd53cfe8a396f`, `2026-12-13`) | Physical keypress events untested |
-| ⚪ | Touch | Not measured | ST FTS SPI ([issue #65](https://github.com/omnipha/linux-qualcomm-sm8350/issues/65)) |
+| 🟡 | Touch | `stmfts_spi` `spi0.0` probed (`chip_id 0x3639`, `fw 0x0083`, `cfg 0x0047`, `7 MHz`), `event2` `0..1439×0..3199`, IRQ `148` (`7.3.8-gbd43d5fc456f`, `2026-12-13`) | Live `evtest` finger touch/IRQ capture pending physical screen tap ([issue #65](https://github.com/omnipha/linux-qualcomm-sm8350/issues/65)) |
 | ✅ | GPU | Adreno 660, GMU `v3.1.8`, `freedreno` `FD660` GLES 3.2 (`909.4 FPS` Julia / `99.9 FPS` `es2gears_wayland`, `keel`), devfreq `315–840 MHz` (`7.3.8-g0f3fe922d8c7`, `2026-12-13`) | Vulkan ICD (`mesa-vulkan-drivers`) not installed |
 
 ## 📡 Connectivity
 
 | | Area | State | Open |
 |---|---|---|---|
-| ⚪ | Wi-Fi, Bluetooth | Not measured | WCN6855 / QCA6490 ([issue #68](https://github.com/omnipha/linux-qualcomm-sm8350/issues/68)) |
+| 🟡 | Wi-Fi, Bluetooth | `pcie0` Gen.2 x1 (`17cb:1103`), `ath11k_pci` (`wcn6855 hw1.1`, `debugfs`, `49` BSS scan `2.4`/`5 GHz`); `ttyHS1` `hci0` `UP RUNNING` BT 5.2 (`79` BT/LE devices found) (`7.3.8-g760b332eef7a`, `2026-12-14`) | WPA2/3 association, DHCP, SSH over WLAN & `iperf3` pending reachable AP credentials ([issue #68](https://github.com/omnipha/linux-qualcomm-sm8350/issues/68)) |
 | 🟡 | USB | DWC3 DRD/OTG (`usb1` `480M` + `usb2` `10000M` xHCI, gadget `bcdUSB 2.10` / 5 Gbps BOS, negotiated `480M`), `88e8000` QMP PHY (`125 MHz` pipe), Type-C `ucsi_glink` PD 3.0 (`port0` `reverse`), `fsa4480` (`0-0042`), survives `adsp` startup (`7.3.8-g5c44e84012cd`, `2026-12-14`) | USB 5 Gbps wire (`usb4-port2` `not attached`, stock DTBO `high-speed`), normal-orientation flip, external host peripheral untested |
 | ⚪ | Modem, GPS, NFC | Not measured | Modem ([issue #72](https://github.com/omnipha/linux-qualcomm-sm8350/issues/72)), GPS ([issue #73](https://github.com/omnipha/linux-qualcomm-sm8350/issues/73)), NFC ([issue #74](https://github.com/omnipha/linux-qualcomm-sm8350/issues/74)) |
 
@@ -45,7 +45,7 @@ Measured on `M2011K2G` (`1` unit, `VMWARE006`), kernel `7.3.8-gd53cfe8a396f` (co
 
 | | Area | State | Open |
 |---|---|---|---|
-| ⚪ | Audio | Not measured | ADSP, WCD938x, dual CS35L41 ([issue #69](https://github.com/omnipha/linux-qualcomm-sm8350/issues/69)) |
+| 🟡 | Audio | ADSP `running`, APR, Bolero/SWR, WCD9385, dual CS35L41 (`0x40`/`0x42`), ALSA `card 0 [X11]` (`MultiMedia1..3`) cold-boot verified (`7.3.8-g9da71355bab0-dirty`, `2026-12-14`) | Mic capture (`TX_TOP_CSR_SWR_CTRL` fix), acoustic speaker confirmation, `alsa-ucm-conf` ([issue #69](https://github.com/omnipha/linux-qualcomm-sm8350/issues/69)) |
 | ⚪ | Cameras | Not measured | CAMCC, CCI, CAMSS, PM8008 ([issue #71](https://github.com/omnipha/linux-qualcomm-sm8350/issues/71)) |
 | ⚪ | Sensors, fingerprint | Not measured | SLPI, Goodix, AW8697, ir-spi ([issue #70](https://github.com/omnipha/linux-qualcomm-sm8350/issues/70)) |
 | ⚪ | Battery, charger | Not measured | Fuel gauge, `qcom_battmgr`, wireless ([issue #63](https://github.com/omnipha/linux-qualcomm-sm8350/issues/63)) |

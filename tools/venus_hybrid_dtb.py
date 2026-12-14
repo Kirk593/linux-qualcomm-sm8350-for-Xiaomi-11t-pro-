@@ -101,6 +101,13 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
         "\t\t\tpmsg-size = <0x200000>;\n"
         "\t\t\tecc-size = <16>;\n"
         "\t\t\tno-map;\n"
+        "\t\t};\n\n"
+        "\t\tmemory@9f000000 {\n"
+        "\t\t\tcompatible = \"qcom,rmtfs-mem\";\n"
+        "\t\t\treg = <0x00 0x9f000000 0x00 0x300000>;\n"
+        "\t\t\tno-map;\n"
+        "\t\t\tqcom,client-id = <1>;\n"
+        "\t\t\tqcom,vmid = <15>;\n"
         "\t\t};\n\n",
     )
 
@@ -202,6 +209,263 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t\t\tbias-pull-up;
 \t\t\t\tphandle = <0x7c0>;
 \t\t\t};
+
+\t\t\tqup-spi11-ml-state {
+\t\t\t\tpins = "gpio48", "gpio49", "gpio50", "gpio51";
+\t\t\t\tfunction = "qup11";
+\t\t\t\tdrive-strength = <6>;
+\t\t\t\tbias-disable;
+\t\t\t\tphandle = <0x771>;
+\t\t\t};
+
+\t\t\tts-active-ml-state {
+\t\t\t\tpins = "gpio22", "gpio23";
+\t\t\t\tfunction = "gpio";
+\t\t\t\tdrive-strength = <8>;
+\t\t\t\tbias-disable;
+\t\t\t\tphandle = <0x772>;
+\t\t\t};
+
+\t\t\twlan-en-ml-state {
+\t\t\t\tpins = "gpio64";
+\t\t\t\tfunction = "gpio";
+\t\t\t\tdrive-strength = <16>;
+\t\t\t\toutput-low;
+\t\t\t\tbias-pull-down;
+\t\t\t\tphandle = <0x77e>;
+\t\t\t};
+
+\t\t\tbt-en-ml-state {
+\t\t\t\tpins = "gpio65";
+\t\t\t\tfunction = "gpio";
+\t\t\t\tdrive-strength = <16>;
+\t\t\t\toutput-low;
+\t\t\t\tbias-pull-down;
+\t\t\t\tphandle = <0x77f>;
+\t\t\t};
+
+\t\t\tpcie0-default-ml-state {
+\t\t\t\tphandle = <0x780>;
+
+\t\t\t\tperst-pins {
+\t\t\t\t\tpins = "gpio94";
+\t\t\t\t\tfunction = "gpio";
+\t\t\t\t\tdrive-strength = <2>;
+\t\t\t\t\tbias-pull-down;
+\t\t\t\t};
+
+\t\t\t\tclkreq-pins {
+\t\t\t\t\tpins = "gpio95";
+\t\t\t\t\tfunction = "pcie0_clkreqn";
+\t\t\t\t\tdrive-strength = <2>;
+\t\t\t\t\tbias-pull-up;
+\t\t\t\t};
+
+\t\t\t\twake-pins {
+\t\t\t\t\tpins = "gpio96";
+\t\t\t\t\tfunction = "gpio";
+\t\t\t\t\tdrive-strength = <2>;
+\t\t\t\t\tbias-pull-up;
+\t\t\t\t};
+\t\t\t};
+
+\t\t\tuart18-default-ml-state {
+\t\t\t\tphandle = <0x781>;
+
+\t\t\t\tcts-pins {
+\t\t\t\t\tpins = "gpio68";
+\t\t\t\t\tfunction = "qup18";
+\t\t\t\t\tbias-disable;
+\t\t\t\t};
+
+\t\t\t\trts-pins {
+\t\t\t\t\tpins = "gpio69";
+\t\t\t\t\tfunction = "qup18";
+\t\t\t\t\tbias-disable;
+\t\t\t\t};
+
+\t\t\t\ttx-pins {
+\t\t\t\t\tpins = "gpio70";
+\t\t\t\t\tfunction = "qup18";
+\t\t\t\t\tbias-disable;
+\t\t\t\t};
+
+\t\t\t\trx-pins {
+\t\t\t\t\tpins = "gpio71";
+\t\t\t\t\tfunction = "qup18";
+\t\t\t\t\tbias-disable;
+\t\t\t\t};
+\t\t\t};
+
+\t\t\tqup-i2c8-default-ml-state {
+\t\t\t\tpins = "gpio36", "gpio37";
+\t\t\t\tfunction = "qup8";
+\t\t\t\tdrive-strength = <2>;
+\t\t\t\tbias-pull-up;
+\t\t\t\tphandle = <0x7d0>;
+\t\t\t};
+
+\t\t\twcd-default-ml-state {
+\t\t\t\tpins = "gpio88";
+\t\t\t\tfunction = "gpio";
+\t\t\t\tdrive-strength = <16>;
+\t\t\t\tbias-disable;
+\t\t\t\tphandle = <0x7d1>;
+\t\t\t};
+
+\t\t\ttert-mi2s-active-ml-state {
+\t\t\t\tphandle = <0x7d2>;
+
+\t\t\t\tsck-pins {
+\t\t\t\t\tpins = "gpio120";
+\t\t\t\t\tfunction = "mi2s2_sck";
+\t\t\t\t\tdrive-strength = <8>;
+\t\t\t\t\tbias-disable;
+\t\t\t\t};
+
+\t\t\t\tdata0-pins {
+\t\t\t\t\tpins = "gpio121";
+\t\t\t\t\tfunction = "mi2s2_data0";
+\t\t\t\t\tdrive-strength = <8>;
+\t\t\t\t\tbias-disable;
+\t\t\t\t};
+
+\t\t\t\tws-pins {
+\t\t\t\t\tpins = "gpio122";
+\t\t\t\t\tfunction = "mi2s2_ws";
+\t\t\t\t\tdrive-strength = <8>;
+\t\t\t\t\tbias-disable;
+\t\t\t\t};
+
+\t\t\t\tdata1-pins {
+\t\t\t\t\tpins = "gpio124";
+\t\t\t\t\tfunction = "mi2s2_data1";
+\t\t\t\t\tdrive-strength = <8>;
+\t\t\t\t\tbias-disable;
+\t\t\t\t};
+\t\t\t};
+
+\t\t\ttert-mi2s-sleep-ml-state {
+\t\t\t\tpins = "gpio120", "gpio121", "gpio122", "gpio124";
+\t\t\t\tfunction = "gpio";
+\t\t\t\tdrive-strength = <2>;
+\t\t\t\tbias-pull-down;
+\t\t\t\tphandle = <0x7d3>;
+\t\t\t};
+
+\t\t\tspkr-1-sd-n-active-ml-state {
+\t\t\t\tpins = "gpio15";
+\t\t\t\tfunction = "gpio";
+\t\t\t\tdrive-strength = <16>;
+\t\t\t\tbias-disable;
+\t\t\t\tphandle = <0x7e8>;
+\t\t\t};
+
+\t\t\tspkr-2-sd-n-active-ml-state {
+\t\t\t\tpins = "gpio42";
+\t\t\t\tfunction = "gpio";
+\t\t\t\tdrive-strength = <16>;
+\t\t\t\tbias-disable;
+\t\t\t\tphandle = <0x7e9>;
+\t\t\t};
+
+\t\t\tqup-spi1-default-ml-state {
+\t\t\t\tpins = "gpio8", "gpio9", "gpio10", "gpio11";
+\t\t\t\tfunction = "qup1";
+\t\t\t\tdrive-strength = <6>;
+\t\t\t\tbias-disable;
+\t\t\t\tphandle = <0x791>;
+\t\t\t};
+
+\t\t\tqup-i2c6-default-ml-state {
+\t\t\t\tpins = "gpio28", "gpio29";
+\t\t\t\tfunction = "qup6";
+\t\t\t\tdrive-strength = <2>;
+\t\t\t\tbias-pull-up;
+\t\t\t\tphandle = <0x792>;
+\t\t\t};
+
+\t\t\taw8697-irq-ml-state {
+\t\t\t\tpins = "gpio119";
+\t\t\t\tfunction = "gpio";
+\t\t\t\tdrive-strength = <2>;
+\t\t\t\tbias-pull-up;
+\t\t\t\tinput-enable;
+\t\t\t\tphandle = <0x793>;
+\t\t\t};
+
+\t\t\tfp-int-ml-state {
+\t\t\t\tpins = "gpio38";
+\t\t\t\tfunction = "gpio";
+\t\t\t\tdrive-strength = <2>;
+\t\t\t\tbias-pull-down;
+\t\t\t\tinput-enable;
+\t\t\t\tphandle = <0x794>;
+\t\t\t};
+
+\t\t\tcci0-default-ml-state {
+\t\t\t\tpins = "gpio107", "gpio108", "gpio109", "gpio110";
+\t\t\t\tfunction = "cci_i2c";
+\t\t\t\tdrive-strength = <2>;
+\t\t\t\tbias-pull-up;
+\t\t\t\tphandle = <0x7c2>;
+\t\t\t};
+
+\t\t\tcci0-sleep-ml-state {
+\t\t\t\tpins = "gpio107", "gpio108", "gpio109", "gpio110";
+\t\t\t\tfunction = "gpio";
+\t\t\t\tdrive-strength = <2>;
+\t\t\t\tbias-pull-down;
+\t\t\t\tphandle = <0x7c3>;
+\t\t\t};
+
+\t\t\tcci1-default-ml-state {
+\t\t\t\tpins = "gpio111", "gpio112", "gpio113", "gpio114";
+\t\t\t\tfunction = "cci_i2c";
+\t\t\t\tdrive-strength = <2>;
+\t\t\t\tbias-pull-up;
+\t\t\t\tphandle = <0x7c4>;
+\t\t\t};
+
+\t\t\tcci1-sleep-ml-state {
+\t\t\t\tpins = "gpio111", "gpio112", "gpio113", "gpio114";
+\t\t\t\tfunction = "gpio";
+\t\t\t\tdrive-strength = <2>;
+\t\t\t\tbias-pull-down;
+\t\t\t\tphandle = <0x7c5>;
+\t\t\t};
+
+\t\t\tcam-mclk3-default-ml-state {
+\t\t\t\tpins = "gpio103";
+\t\t\t\tfunction = "cam_mclk";
+\t\t\t\tdrive-strength = <2>;
+\t\t\t\tbias-disable;
+\t\t\t\tphandle = <0x7c6>;
+\t\t\t};
+
+\t\t\tcam-mclk5-default-ml-state {
+\t\t\t\tpins = "gpio105";
+\t\t\t\tfunction = "cam_mclk";
+\t\t\t\tdrive-strength = <2>;
+\t\t\t\tbias-disable;
+\t\t\t\tphandle = <0x7c7>;
+\t\t\t};
+
+\t\t\tqup-i2c15-default-ml-state {
+\t\t\t\tpins = "gpio60", "gpio61";
+\t\t\t\tfunction = "qup15";
+\t\t\t\tdrive-strength = <2>;
+\t\t\t\tbias-pull-up;
+\t\t\t\tphandle = <0x798>;
+\t\t\t};
+
+\t\t\tnfc-default-ml-state {
+\t\t\t\tpins = "gpio62", "gpio63", "gpio86", "gpio87";
+\t\t\t\tfunction = "gpio";
+\t\t\t\tdrive-strength = <2>;
+\t\t\t\tbias-disable;
+\t\t\t\tphandle = <0x799>;
+\t\t\t};
 """
 
     def _tlmm(blk: str) -> str:
@@ -266,8 +530,8 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
     gcc_new = """\t\tqcom,gcc@100000 {
 \t\t\tcompatible = "qcom,gcc-sm8350";
 \t\t\treg = <0x100000 0x1f0000>;
-\t\t\tclocks = <0x701 0x00 0x3ba 0x731 0x00 0x731 0x01 0x731 0x02 0x721 0x00>;
-\t\t\tclock-names = "bi_tcxo", "sleep_clk", "ufs_phy_rx_symbol_0_clk", "ufs_phy_rx_symbol_1_clk", "ufs_phy_tx_symbol_0_clk", "usb3_phy_wrapper_gcc_usb30_pipe_clk";
+\t\t\tclocks = <0x701 0x00 0x3ba 0x782 0x731 0x00 0x731 0x01 0x731 0x02 0x721 0x00>;
+\t\t\tclock-names = "bi_tcxo", "sleep_clk", "pcie_0_pipe_clk", "ufs_phy_rx_symbol_0_clk", "ufs_phy_rx_symbol_1_clk", "ufs_phy_tx_symbol_0_clk", "usb3_phy_wrapper_gcc_usb30_pipe_clk";
 \t\t\t#clock-cells = <0x01>;
 \t\t\t#reset-cells = <0x01>;
 \t\t\t#power-domain-cells = <0x01>;
@@ -301,6 +565,21 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t\tphandle = <0x32>;
 \t\t};"""
     dts = replace_node(dts, "/soc/qcom,gpucc@3d90000", gpucc_new)
+
+    # 7a1b. camcc@ad00000 (phandle 0x31): mainline qcom,sm8350-camcc.
+    camcc_new = """\t\tqcom,camcc@ad00000 {
+\t\t\tcompatible = "qcom,sm8350-camcc";
+\t\t\treg = <0xad00000 0x10000>;
+\t\t\tclocks = <0x701 0x00 0x3ba>;
+\t\t\tclock-names = "bi_tcxo", "sleep_clk";
+\t\t\tpower-domains = <0x702 6>;
+\t\t\trequired-opps = <0x704>;
+\t\t\t#clock-cells = <0x01>;
+\t\t\t#reset-cells = <0x01>;
+\t\t\t#power-domain-cells = <0x01>;
+\t\t\tphandle = <0x31>;
+\t\t};"""
+    dts = replace_node(dts, "/soc/qcom,camcc@ad00000", camcc_new)
 
     # 7a2. refgen-regulator@88e7000 (phandle 0xde): mainline qcom,sm8350-refgen-regulator.
     def _refgen(blk: str) -> str:
@@ -371,6 +650,167 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\tphandle = <0x74d>;
 \t};
 
+\ttouch-avdd-regulator {
+\t\tcompatible = "regulator-fixed";
+\t\tregulator-name = "touch_avdd";
+\t\tregulator-min-microvolt = <3300000>;
+\t\tregulator-max-microvolt = <3300000>;
+\t\tgpio = <0x90 132 0>;
+\t\tenable-active-high;
+\t\tphandle = <0x770>;
+\t};
+
+\tcamera-wide-vana-regulator {
+\t\tcompatible = "regulator-fixed";
+\t\tregulator-name = "camera_wide_vana_ldo";
+\t\tregulator-min-microvolt = <2800000>;
+\t\tregulator-max-microvolt = <2800000>;
+\t\tstartup-delay-us = <135>;
+\t\tgpio = <0x90 12 0>;
+\t\tenable-active-high;
+\t\tvin-supply = <0x71c>;
+\t\tphandle = <0x7c8>;
+\t};
+
+\tcamera-front-vdig-regulator {
+\t\tcompatible = "regulator-fixed";
+\t\tregulator-name = "camera_front_vdig_ldo";
+\t\tregulator-min-microvolt = <1050000>;
+\t\tregulator-max-microvolt = <1050000>;
+\t\tstartup-delay-us = <135>;
+\t\tgpio = <0x90 93 0>;
+\t\tenable-active-high;
+\t\tvin-supply = <0x70c>;
+\t\tphandle = <0x7c9>;
+\t};
+
+\tcamera-front-vana-regulator {
+\t\tcompatible = "regulator-fixed";
+\t\tregulator-name = "camera_front_vana_ldo";
+\t\tregulator-min-microvolt = <2800000>;
+\t\tregulator-max-microvolt = <2800000>;
+\t\tstartup-delay-us = <135>;
+\t\tgpio = <0x90 66 0>;
+\t\tenable-active-high;
+\t\tvin-supply = <0x71c>;
+\t\tphandle = <0x7ca>;
+\t};
+
+\tcamera-macro-vana-regulator {
+\t\tcompatible = "regulator-fixed";
+\t\tregulator-name = "camera_macro_vana_ldo";
+\t\tregulator-min-microvolt = <2800000>;
+\t\tregulator-max-microvolt = <2800000>;
+\t\tstartup-delay-us = <135>;
+\t\tgpio = <0x90 34 0>;
+\t\tenable-active-high;
+\t\tvin-supply = <0x71c>;
+\t\tphandle = <0x7cb>;
+\t};
+
+\twcn6855-pmu {
+\t\tcompatible = "qcom,wcn6855-pmu";
+\t\tpinctrl-names = "default";
+\t\tpinctrl-0 = <0x77e 0x77f>;
+\t\twlan-enable-gpios = <0x90 64 0>;
+\t\tbt-enable-gpios = <0x90 65 0>;
+\t\tswctrl-gpios = <0x90 153 0>;
+\t\tvddio-supply = <0x70a>;
+\t\tvddaon-supply = <0x785>;
+\t\tvddpmu-supply = <0x70b>;
+\t\tvddpmumx-supply = <0x785>;
+\t\tvddpmucx-supply = <0x70b>;
+\t\tvddrfa0p95-supply = <0x70b>;
+\t\tvddrfa1p3-supply = <0x70c>;
+\t\tvddrfa1p9-supply = <0x71a>;
+\t\tvddpcie1p3-supply = <0x70c>;
+\t\tvddpcie1p9-supply = <0x71a>;
+\t\tphandle = <0x77d>;
+
+\t\tregulators {
+\t\t\tldo0 {
+\t\t\t\tregulator-name = "vreg_pmu_rfa_cmn_0p8";
+\t\t\t\tphandle = <0x773>;
+\t\t\t};
+
+\t\t\tldo1 {
+\t\t\t\tregulator-name = "vreg_pmu_aon_0p8";
+\t\t\t\tphandle = <0x774>;
+\t\t\t};
+
+\t\t\tldo2 {
+\t\t\t\tregulator-name = "vreg_pmu_wlcx_0p8";
+\t\t\t\tphandle = <0x775>;
+\t\t\t};
+
+\t\t\tldo3 {
+\t\t\t\tregulator-name = "vreg_pmu_wlmx_0p8";
+\t\t\t\tphandle = <0x776>;
+\t\t\t};
+
+\t\t\tldo4 {
+\t\t\t\tregulator-name = "vreg_pmu_btcmx_0p8";
+\t\t\t\tphandle = <0x777>;
+\t\t\t};
+
+\t\t\tldo5 {
+\t\t\t\tregulator-name = "vreg_pmu_pcie_1p8";
+\t\t\t\tphandle = <0x778>;
+\t\t\t};
+
+\t\t\tldo6 {
+\t\t\t\tregulator-name = "vreg_pmu_pcie_0p9";
+\t\t\t\tphandle = <0x779>;
+\t\t\t};
+
+\t\t\tldo7 {
+\t\t\t\tregulator-name = "vreg_pmu_rfa_0p8";
+\t\t\t\tphandle = <0x77a>;
+\t\t\t};
+
+\t\t\tldo8 {
+\t\t\t\tregulator-name = "vreg_pmu_rfa_1p2";
+\t\t\t\tphandle = <0x77b>;
+\t\t\t};
+
+\t\t\tldo9 {
+\t\t\t\tregulator-name = "vreg_pmu_rfa_1p7";
+\t\t\t\tphandle = <0x77c>;
+\t\t\t};
+\t\t};
+\t};
+
+\tfingerprint {
+\t\tcompatible = "goodix,gf3626";
+\t\tinterrupt-parent = <0x90>;
+\t\tinterrupts = <38 1>;
+\t\treset-gpios = <0x90 39 1>;
+\t\tvdd-supply = <0x71f>;
+\t\tfirmware-name = "goodixfp";
+\t\tpinctrl-names = "default";
+\t\tpinctrl-0 = <0x794>;
+\t};
+
+\topp-table-qup100mhz {
+\t\tcompatible = "operating-points-v2";
+\t\tphandle = <0x709>;
+
+\t\topp-50000000 {
+\t\t\topp-hz = /bits/ 64 <50000000>;
+\t\t\trequired-opps = <0x707>;
+\t\t};
+
+\t\topp-75000000 {
+\t\t\topp-hz = /bits/ 64 <75000000>;
+\t\t\trequired-opps = <0x708>;
+\t\t};
+
+\t\topp-100000000 {
+\t\t\topp-hz = /bits/ 64 <100000000>;
+\t\t\trequired-opps = <0x704>;
+\t\t};
+\t};
+
 """
     dts = insert_before_node(dts, "/soc", top_vph)
 
@@ -394,8 +834,8 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t\t\t\tphandle = <0x703>;
 
 \t\t\t\t\topp1 { opp-level = <16>; };
-\t\t\t\t\topp2 { opp-level = <48>; };
-\t\t\t\t\topp3 { opp-level = <64>; };
+\t\t\t\t\topp2 { opp-level = <48>; phandle = <0x707>; };
+\t\t\t\t\topp3 { opp-level = <64>; phandle = <0x708>; };
 \t\t\t\t\topp4 { opp-level = <128>; phandle = <0x704>; };
 \t\t\t\t\topp5 { opp-level = <192>; phandle = <0x705>; };
 \t\t\t\t\topp6 { opp-level = <256>; phandle = <0x706>; };
@@ -422,6 +862,13 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t\t\tvdd-l3-l5-supply = <0x71c>;
 \t\t\t\tvdd-l6-l9-l10-supply = <0x70b>;
 \t\t\t\tvdd-l8-supply = <0x71b>;
+
+\t\t\t\tsmps10 {
+\t\t\t\t\tregulator-name = "vreg_s10b_1p8";
+\t\t\t\t\tregulator-min-microvolt = <1800000>;
+\t\t\t\t\tregulator-max-microvolt = <1800000>;
+\t\t\t\t\tphandle = <0x70a>;
+\t\t\t\t};
 
 \t\t\t\tsmps11 {
 \t\t\t\t\tregulator-name = "vreg_s11b_0p95";
@@ -536,6 +983,22 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t\t\t\tphandle = <0x71d>;
 \t\t\t\t};
 
+\t\t\t\tldo2 {
+\t\t\t\t\tregulator-name = "vreg_l2c_1p8";
+\t\t\t\t\tregulator-min-microvolt = <1800000>;
+\t\t\t\t\tregulator-max-microvolt = <1800000>;
+\t\t\t\t\tregulator-initial-mode = <3>;
+\t\t\t\t\tphandle = <0x71e>;
+\t\t\t\t};
+
+\t\t\t\tldo11 {
+\t\t\t\t\tregulator-name = "vreg_l11c_2p96";
+\t\t\t\t\tregulator-min-microvolt = <2400000>;
+\t\t\t\t\tregulator-max-microvolt = <3008000>;
+\t\t\t\t\tregulator-initial-mode = <3>;
+\t\t\t\t\tphandle = <0x71f>;
+\t\t\t\t};
+
 \t\t\t\tldo12 {
 \t\t\t\t\tregulator-name = "vreg_l12c_1p8";
 \t\t\t\t\tregulator-min-microvolt = <1800000>;
@@ -550,6 +1013,32 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t\t\t\tregulator-max-microvolt = <3000000>;
 \t\t\t\t\tregulator-initial-mode = <3>;
 \t\t\t\t\tphandle = <0x74b>;
+\t\t\t\t};
+\t\t\t};
+
+\t\t\tregulators-2-ml {
+\t\t\t\tcompatible = "qcom,pmr735a-rpmh-regulators";
+\t\t\t\tqcom,pmic-id = "e";
+\t\t\t\tvdd-s1-supply = <0x700>;
+\t\t\t\tvdd-s2-supply = <0x700>;
+\t\t\t\tvdd-s3-supply = <0x700>;
+\t\t\t\tvdd-l7-bob-supply = <0x71c>;
+
+\t\t\t\tsmps2 {
+\t\t\t\t\tregulator-name = "vreg_s2e_0p85";
+\t\t\t\t\tregulator-min-microvolt = <852000>;
+\t\t\t\t\tregulator-max-microvolt = <1012000>;
+\t\t\t\t\tphandle = <0x785>;
+\t\t\t\t};
+
+\t\t\t\tldo7 {
+\t\t\t\t\tregulator-name = "vreg_l7e_2p8";
+\t\t\t\t\tregulator-min-microvolt = <2800000>;
+\t\t\t\t\tregulator-max-microvolt = <2800000>;
+\t\t\t\t\tregulator-initial-mode = <3>;
+\t\t\t\t\tregulator-boot-on;
+\t\t\t\t\tregulator-always-on;
+\t\t\t\t\tphandle = <0x786>;
 \t\t\t\t};
 \t\t\t};
 """
@@ -575,8 +1064,20 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
         "/soc/ufshc@1d84000",
         "/soc/ufsphy_mem@1d87000",
         "/soc/qcom,lpass@17300000",
+        "/soc/qcom,ssc@5c00000",
+        "/soc/qcom,msm-ssc-sensors",
+        "/soc/qcom,gpi-dma@800000",
+        "/soc/qcom,gpi-dma@900000",
+        "/soc/qcom,qupv3_0_geni_se@9c0000",
+        "/soc/qcom,mss@8a800000",
+        "/soc/qcom,ipa@1e00000",
         "/soc/qcom,gpi-dma@a00000",
         "/soc/qcom,qupv3_1_geni_se@ac0000",
+        "/soc/qcom,pcie@1c00000",
+        "/soc/qcom,cnss-qca6490@b0000000",
+        "/soc/bt_qca6490",
+        "/soc/qcom,qupv3_2_geni_se@8c0000",
+        "/soc/qcom,qup_uart@890000",
         "/soc/qcom,kgsl-iommu@3da0000",
         "/soc/qcom,gmu@3d69000",
         "/soc/qcom,mdss_mdp@ae00000",
@@ -602,6 +1103,7 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
         "/soc/qcom,ife2",
         "/soc/qcom,ife-lite0",
         "/soc/qcom,ife-lite1",
+        "/soc/spi@a8c000",
     ]:
         try:
             dts = replace_node_body(dts, disable_path, _stub_disabled)
@@ -620,14 +1122,26 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
         except KeyError:
             pass
 
-    # Disable stock i2c@a94000 without dropping child nodes referenced by
-    # dtbo_b[31] (fsa4480@42, pm8008i/j), and strip compatible so dtbo_b[31]
-    # status = "ok" cannot bind a duplicate geni-i2c driver alongside i2c-ml@a94000.
-    dts = replace_node_body(
-        dts,
+    # Disable stock i2c@a80000, i2c@a94000, i2c@998000, i2c@884000, spi@984000,
+    # qcom,msm-audio-apr, and stock cci0/cci1 without dropping child nodes
+    # referenced by dtbo_b[31] (cs35l41@40/@42, fsa4480@42, pm8008i/j,
+    # aw8697_haptic@5A, ir-spi@0, sn-nci@28, cam-sensor0..3), and strip compatible
+    # so dtbo_b[31] status = "ok" cannot bind duplicate drivers.
+    for path in (
+        "/soc/i2c@a80000",
         "/soc/i2c@a94000",
-        lambda b: del_prop(set_prop(b, "status", '\t\t\tstatus = "disabled";'), "compatible"),
-    )
+        "/soc/i2c@998000",
+        "/soc/i2c@884000",
+        "/soc/spi@984000",
+        "/soc/qcom,msm-audio-apr",
+        "/soc/qcom,cci0",
+        "/soc/qcom,cci1",
+    ):
+        dts = replace_node_body(
+            dts,
+            path,
+            lambda b: del_prop(set_prop(b, "status", '\t\t\tstatus = "disabled";'), "compatible"),
+        )
 
     # Replace downstream /soc/qcom,pmic_glink with mainline SM8350 pmic-glink +
     # usb-c-connector wired to usb@a600000 (role-switch), phy-ml@88e8000
@@ -639,6 +1153,8 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t\t#address-cells = <1>;
 \t\t\t#size-cells = <0>;
 \t\t\torientation-gpios = <0x90 81 0>;
+\t\t\tio-channels = <0x757 0x38f 0x757 0x311>;
+\t\t\tio-channel-names = "vbat", "usbin_v";
 
 \t\t\tconnector@0 {
 \t\t\t\tcompatible = "usb-c-connector";
@@ -847,6 +1363,22 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t\t\t\t\tqcom,pre-scaling = <1 1>;
 \t\t\t\t\t};
 
+\t\t\t\t\tchannel@146 {
+\t\t\t\t\t\treg = <0x146>;
+\t\t\t\t\t\tlabel = "pm8350_hot_pocket_therm";
+\t\t\t\t\t\tqcom,ratiometric;
+\t\t\t\t\t\tqcom,hw-settle-time = <200>;
+\t\t\t\t\t\tqcom,pre-scaling = <1 1>;
+\t\t\t\t\t};
+
+\t\t\t\t\tchannel@147 {
+\t\t\t\t\t\treg = <0x147>;
+\t\t\t\t\t\tlabel = "pm8350_wide_rfc_therm";
+\t\t\t\t\t\tqcom,ratiometric;
+\t\t\t\t\t\tqcom,hw-settle-time = <200>;
+\t\t\t\t\t\tqcom,pre-scaling = <1 1>;
+\t\t\t\t\t};
+
 \t\t\t\t\tchannel@18e {
 \t\t\t\t\t\treg = <0x18e>;
 \t\t\t\t\t\tlabel = "pm8350_vph_pwr";
@@ -865,6 +1397,30 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t\t\t\t\tqcom,pre-scaling = <1 16>;
 \t\t\t\t\t};
 
+\t\t\t\t\tchannel@347 {
+\t\t\t\t\t\treg = <0x347>;
+\t\t\t\t\t\tlabel = "pm8350_cam_flash_therm";
+\t\t\t\t\t\tqcom,ratiometric;
+\t\t\t\t\t\tqcom,hw-settle-time = <200>;
+\t\t\t\t\t\tqcom,pre-scaling = <1 1>;
+\t\t\t\t\t};
+
+\t\t\t\t\tchannel@34a {
+\t\t\t\t\t\treg = <0x34a>;
+\t\t\t\t\t\tlabel = "pm8350b_wl_chg_therm";
+\t\t\t\t\t\tqcom,ratiometric;
+\t\t\t\t\t\tqcom,hw-settle-time = <200>;
+\t\t\t\t\t\tqcom,pre-scaling = <1 1>;
+\t\t\t\t\t};
+
+\t\t\t\t\tchannel@34b {
+\t\t\t\t\t\treg = <0x34b>;
+\t\t\t\t\t\tlabel = "pm8350b_usb_conn_therm";
+\t\t\t\t\t\tqcom,ratiometric;
+\t\t\t\t\t\tqcom,hw-settle-time = <200>;
+\t\t\t\t\t\tqcom,pre-scaling = <1 1>;
+\t\t\t\t\t};
+
 \t\t\t\t\tchannel@38e {
 \t\t\t\t\t\treg = <0x38e>;
 \t\t\t\t\t\tlabel = "pm8350b_vph_pwr";
@@ -880,6 +1436,14 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t\t\t\tchannel@403 {
 \t\t\t\t\t\treg = <0x403>;
 \t\t\t\t\t\tlabel = "pmr735a_die_temp";
+\t\t\t\t\t\tqcom,pre-scaling = <1 1>;
+\t\t\t\t\t};
+
+\t\t\t\t\tchannel@44b {
+\t\t\t\t\t\treg = <0x44b>;
+\t\t\t\t\t\tlabel = "pm8350b_rear_tof_therm";
+\t\t\t\t\t\tqcom,ratiometric;
+\t\t\t\t\t\tqcom,hw-settle-time = <200>;
 \t\t\t\t\t\tqcom,pre-scaling = <1 1>;
 \t\t\t\t\t};
 \t\t\t\t};
@@ -922,6 +1486,25 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t\t\t\tinterrupts = <0x02 0x0a 0x00 0x03>;
 \t\t\t\t\t#thermal-sensor-cells = <0x00>;
 \t\t\t\t\tphandle = <0x75a>;
+\t\t\t\t};
+
+\t\t\t\tqcom,flash_led@ee00 {
+\t\t\t\t\tstatus = "disabled";
+\t\t\t\t};
+
+\t\t\t\tled-controller-ml@ee00 {
+\t\t\t\t\tcompatible = "qcom,pm8350c-flash-led", "qcom,spmi-flash-led";
+\t\t\t\t\treg = <0xee00>;
+\t\t\t\t\tstatus = "okay";
+
+\t\t\t\t\tled-0 {
+\t\t\t\t\t\tfunction = "flash";
+\t\t\t\t\t\tcolor = <0>;
+\t\t\t\t\t\tled-sources = <1>;
+\t\t\t\t\t\tled-max-microamp = <500000>;
+\t\t\t\t\t\tflash-max-microamp = <1500000>;
+\t\t\t\t\t\tflash-max-timeout-us = <1280000>;
+\t\t\t\t\t};
 \t\t\t\t};
 \t\t\t};
 
@@ -1148,6 +1731,91 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t\t};
 \t\t};
 
+\t\tdma-controller-ml@900000 {
+\t\t\tcompatible = "qcom,sm8350-gpi-dma", "qcom,sm6350-gpi-dma";
+\t\t\t#dma-cells = <3>;
+\t\t\treg = <0x900000 0x60000>;
+\t\t\tinterrupts = <0 244 4 0 245 4 0 246 4 0 247 4 0 248 4 0 249 4 0 250 4 0 251 4 0 252 4 0 253 4 0 254 4 0 255 4>;
+\t\t\tdma-channels = <12>;
+\t\t\tdma-channel-mask = <0x7e>;
+\t\t\tiommus = <0x28 0x5b6 0>;
+\t\t\tstatus = "okay";
+\t\t\tphandle = <0x790>;
+\t\t};
+
+\t\tgeniqup-ml@9c0000 {
+\t\t\tcompatible = "qcom,geni-se-qup";
+\t\t\treg = <0x9c0000 0x6000>;
+\t\t\tclock-names = "m-ahb", "s-ahb";
+\t\t\tclocks = <0x2e 121 0x2e 122>;
+\t\t\tiommus = <0x28 0x5a3 0>;
+\t\t\t#address-cells = <1>;
+\t\t\t#size-cells = <1>;
+\t\t\tranges;
+\t\t\tstatus = "okay";
+
+\t\t\tspi-ml@984000 {
+\t\t\t\tcompatible = "qcom,geni-spi";
+\t\t\t\treg = <0x984000 0x4000>;
+\t\t\t\tclock-names = "se";
+\t\t\t\tclocks = <0x2e 79>;
+\t\t\t\tpinctrl-names = "default";
+\t\t\t\tpinctrl-0 = <0x791>;
+\t\t\t\tinterrupts = <0 602 4>;
+\t\t\t\tpower-domains = <0x702 0>;
+\t\t\t\toperating-points-v2 = <0x709>;
+\t\t\t\tdmas = <0x790 0 1 1 0x790 1 1 1>;
+\t\t\t\tdma-names = "tx", "rx";
+\t\t\t\t#address-cells = <1>;
+\t\t\t\t#size-cells = <0>;
+\t\t\t\tstatus = "okay";
+
+\t\t\t\tirled@0 {
+\t\t\t\t\tcompatible = "ir-spi-led";
+\t\t\t\t\treg = <0>;
+\t\t\t\t\tspi-max-frequency = <19200000>;
+\t\t\t\t};
+\t\t\t};
+
+\t\t\ti2c-ml@998000 {
+\t\t\t\tcompatible = "qcom,geni-i2c";
+\t\t\t\treg = <0x998000 0x4000>;
+\t\t\t\tclock-names = "se";
+\t\t\t\tclocks = <0x2e 89>;
+\t\t\t\tpinctrl-names = "default";
+\t\t\t\tpinctrl-0 = <0x792>;
+\t\t\t\tinterrupts = <0 607 4>;
+\t\t\t\tdmas = <0x790 0 6 3 0x790 1 6 3>;
+\t\t\t\tdma-names = "tx", "rx";
+\t\t\t\tclock-frequency = <400000>;
+\t\t\t\t#address-cells = <1>;
+\t\t\t\t#size-cells = <0>;
+\t\t\t\tstatus = "okay";
+
+\t\t\t\thaptics@5a {
+\t\t\t\t\tcompatible = "awinic,aw8697";
+\t\t\t\t\treg = <0x5a>;
+\t\t\t\t\tinterrupts-extended = <0x90 119 2>;
+\t\t\t\t\treset-gpios = <0x90 155 0>;
+\t\t\t\t\tpinctrl-names = "default";
+\t\t\t\t\tpinctrl-0 = <0x793>;
+\t\t\t\t\tawinic,f0-preset = <1700>;
+\t\t\t\t\tawinic,f0-coefficient = <260>;
+\t\t\t\t\tawinic,f0-calibration-percent = <7>;
+\t\t\t\t\tawinic,drive-level = <73>;
+\t\t\t\t\tawinic,f0-detection-play-time = <9>;
+\t\t\t\t\tawinic,f0-detection-wait-time = <3>;
+\t\t\t\t\tawinic,f0-detection-repeat = <1>;
+\t\t\t\t\tawinic,f0-detection-trace = <31>;
+\t\t\t\t\tawinic,boost-debug = /bits/ 8 <0x30 0xeb 0xd4>;
+\t\t\t\t\tawinic,tset = /bits/ 8 <0x12>;
+\t\t\t\t\tawinic,r-spare = /bits/ 8 <0x68>;
+\t\t\t\t\tawinic,bemf-upper-threshold = <8>;
+\t\t\t\t\tawinic,bemf-lower-threshold = <1016>;
+\t\t\t\t};
+\t\t\t};
+\t\t};
+
 \t\tdma-controller-ml@a00000 {
 \t\t\tcompatible = "qcom,sm8350-gpi-dma", "qcom,sm6350-gpi-dma";
 \t\t\t#dma-cells = <3>;
@@ -1171,6 +1839,98 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t\tranges;
 \t\t\tstatus = "okay";
 
+\t\t\tspi-ml@a8c000 {
+\t\t\t\tcompatible = "qcom,geni-spi";
+\t\t\t\treg = <0xa8c000 0x4000>;
+\t\t\t\tclock-names = "se";
+\t\t\t\tclocks = <0x2e 101>;
+\t\t\t\tpinctrl-names = "default";
+\t\t\t\tpinctrl-0 = <0x771>;
+\t\t\t\tinterrupts = <0 356 4>;
+\t\t\t\tpower-domains = <0x702 0>;
+\t\t\t\toperating-points-v2 = <0x709>;
+\t\t\t\tdmas = <0x7c1 0 3 1 0x7c1 1 3 1>;
+\t\t\t\tdma-names = "tx", "rx";
+\t\t\t\t#address-cells = <1>;
+\t\t\t\t#size-cells = <0>;
+\t\t\t\tstatus = "okay";
+
+\t\t\t\ttouchscreen@0 {
+\t\t\t\t\tcompatible = "st,ftm5-spi";
+\t\t\t\t\treg = <0>;
+\t\t\t\t\tspi-max-frequency = <7000000>;
+\t\t\t\t\tinterrupt-parent = <0x90>;
+\t\t\t\t\tinterrupts = <23 8>;
+\t\t\t\t\treset-gpios = <0x90 22 1>;
+\t\t\t\t\tvdd-supply = <0x71e>;
+\t\t\t\t\tavdd-supply = <0x770>;
+\t\t\t\t\ttouchscreen-size-x = <1440>;
+\t\t\t\t\ttouchscreen-size-y = <3200>;
+\t\t\t\t\tpinctrl-names = "default";
+\t\t\t\t\tpinctrl-0 = <0x772>;
+\t\t\t\t};
+\t\t\t};
+
+\t\t\ti2c-ml@a80000 {
+\t\t\t\tcompatible = "qcom,geni-i2c";
+\t\t\t\treg = <0xa80000 0x4000>;
+\t\t\t\tclock-names = "se";
+\t\t\t\tclocks = <0x2e 95>;
+\t\t\t\tpinctrl-names = "default";
+\t\t\t\tpinctrl-0 = <0x7d0>;
+\t\t\t\tinterrupts = <0 353 4>;
+\t\t\t\tdmas = <0x7c1 0 0 3 0x7c1 1 0 3>;
+\t\t\t\tdma-names = "tx", "rx";
+\t\t\t\tclock-frequency = <400000>;
+\t\t\t\t#address-cells = <1>;
+\t\t\t\t#size-cells = <0>;
+\t\t\t\tstatus = "okay";
+
+\t\t\t\tspeaker-amp@40 {
+\t\t\t\t\tcompatible = "cirrus,cs35l41";
+\t\t\t\t\treg = <0x40>;
+\t\t\t\t\tinterrupt-parent = <0x90>;
+\t\t\t\t\tinterrupts = <44 8>;
+\t\t\t\t\treset-gpios = <0x90 15 0>;
+\t\t\t\t\tpinctrl-names = "default";
+\t\t\t\t\tpinctrl-0 = <0x7e8>;
+\t\t\t\t\tVA-supply = <0x70a>;
+\t\t\t\t\tVP-supply = <0x700>;
+\t\t\t\t\tcirrus,boost-type = <0>;
+\t\t\t\t\tcirrus,boost-peak-milliamp = <4000>;
+\t\t\t\t\tcirrus,boost-ind-nanohenry = <1000>;
+\t\t\t\t\tcirrus,boost-cap-microfarad = <15>;
+\t\t\t\t\tcirrus,asp-sdout-hiz = <3>;
+\t\t\t\t\tcirrus,gpio2-src-select = <4>;
+\t\t\t\t\tcirrus,gpio2-output-enable;
+\t\t\t\t\tsound-name-prefix = "Bottom Speaker";
+\t\t\t\t\t#sound-dai-cells = <1>;
+\t\t\t\t\tphandle = <0x7d5>;
+\t\t\t\t};
+
+\t\t\t\tspeaker-amp@42 {
+\t\t\t\t\tcompatible = "cirrus,cs35l41";
+\t\t\t\t\treg = <0x42>;
+\t\t\t\t\tinterrupt-parent = <0x90>;
+\t\t\t\t\tinterrupts = <116 8>;
+\t\t\t\t\treset-gpios = <0x90 42 0>;
+\t\t\t\t\tpinctrl-names = "default";
+\t\t\t\t\tpinctrl-0 = <0x7e9>;
+\t\t\t\t\tVA-supply = <0x70a>;
+\t\t\t\t\tVP-supply = <0x700>;
+\t\t\t\t\tcirrus,boost-type = <0>;
+\t\t\t\t\tcirrus,boost-peak-milliamp = <4000>;
+\t\t\t\t\tcirrus,boost-ind-nanohenry = <1000>;
+\t\t\t\t\tcirrus,boost-cap-microfarad = <15>;
+\t\t\t\t\tcirrus,asp-sdout-hiz = <3>;
+\t\t\t\t\tcirrus,gpio2-src-select = <4>;
+\t\t\t\t\tcirrus,gpio2-output-enable;
+\t\t\t\t\tsound-name-prefix = "Top Speaker";
+\t\t\t\t\t#sound-dai-cells = <1>;
+\t\t\t\t\tphandle = <0x7d4>;
+\t\t\t\t};
+\t\t\t};
+
 \t\t\ti2c-ml@a94000 {
 \t\t\t\tcompatible = "qcom,geni-i2c";
 \t\t\t\treg = <0xa94000 0x4000>;
@@ -1185,6 +1945,130 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t\t\t#address-cells = <1>;
 \t\t\t\t#size-cells = <0>;
 \t\t\t\tstatus = "okay";
+
+\t\t\t\tpmic@8 {
+\t\t\t\t\tcompatible = "qcom,pm8008";
+\t\t\t\t\treg = <0x08>;
+\t\t\t\t\treset-gpios = <0x90 33 1>;
+\t\t\t\t\tvdd-l1-l2-supply = <0x70c>;
+\t\t\t\t\tvdd-l3-l4-supply = <0x71c>;
+\t\t\t\t\tvdd-l5-supply = <0x71a>;
+\t\t\t\t\tvdd-l6-supply = <0x71c>;
+\t\t\t\t\tvdd-l7-supply = <0x71c>;
+
+\t\t\t\t\tregulators {
+\t\t\t\t\t\tldo1 {
+\t\t\t\t\t\t\tregulator-name = "pm8008i_l1";
+\t\t\t\t\t\t\tregulator-min-microvolt = <1000000>;
+\t\t\t\t\t\t\tregulator-max-microvolt = <1104000>;
+\t\t\t\t\t\t\tphandle = <0x7a0>;
+\t\t\t\t\t\t};
+
+\t\t\t\t\t\tldo2 {
+\t\t\t\t\t\t\tregulator-name = "pm8008i_l2";
+\t\t\t\t\t\t\tregulator-min-microvolt = <944000>;
+\t\t\t\t\t\t\tregulator-max-microvolt = <1200000>;
+\t\t\t\t\t\t\tphandle = <0x7a1>;
+\t\t\t\t\t\t};
+
+\t\t\t\t\t\tldo3 {
+\t\t\t\t\t\t\tregulator-name = "pm8008i_l3";
+\t\t\t\t\t\t\tregulator-min-microvolt = <2696000>;
+\t\t\t\t\t\t\tregulator-max-microvolt = <3000000>;
+\t\t\t\t\t\t\tphandle = <0x7a2>;
+\t\t\t\t\t\t};
+
+\t\t\t\t\t\tldo4 {
+\t\t\t\t\t\t\tregulator-name = "pm8008i_l4";
+\t\t\t\t\t\t\tregulator-min-microvolt = <2696000>;
+\t\t\t\t\t\t\tregulator-max-microvolt = <2904000>;
+\t\t\t\t\t\t\tphandle = <0x7a3>;
+\t\t\t\t\t\t};
+
+\t\t\t\t\t\tldo5 {
+\t\t\t\t\t\t\tregulator-name = "pm8008i_l5";
+\t\t\t\t\t\t\tregulator-min-microvolt = <1696000>;
+\t\t\t\t\t\t\tregulator-max-microvolt = <1800000>;
+\t\t\t\t\t\t\tphandle = <0x7a4>;
+\t\t\t\t\t\t};
+
+\t\t\t\t\t\tldo6 {
+\t\t\t\t\t\t\tregulator-name = "pm8008i_l6";
+\t\t\t\t\t\t\tregulator-min-microvolt = <2696000>;
+\t\t\t\t\t\t\tregulator-max-microvolt = <2904000>;
+\t\t\t\t\t\t\tphandle = <0x7a5>;
+\t\t\t\t\t\t};
+
+\t\t\t\t\t\tldo7 {
+\t\t\t\t\t\t\tregulator-name = "pm8008i_l7";
+\t\t\t\t\t\t\tregulator-min-microvolt = <2904000>;
+\t\t\t\t\t\t\tregulator-max-microvolt = <3104000>;
+\t\t\t\t\t\t\tphandle = <0x7a6>;
+\t\t\t\t\t\t};
+\t\t\t\t\t};
+\t\t\t\t};
+
+\t\t\t\tpmic@c {
+\t\t\t\t\tcompatible = "qcom,pm8008";
+\t\t\t\t\treg = <0x0c>;
+\t\t\t\t\treset-gpios = <0x90 35 1>;
+\t\t\t\t\tvdd-l1-l2-supply = <0x70c>;
+\t\t\t\t\tvdd-l3-l4-supply = <0x71a>;
+\t\t\t\t\tvdd-l5-supply = <0x71c>;
+\t\t\t\t\tvdd-l6-supply = <0x71c>;
+\t\t\t\t\tvdd-l7-supply = <0x71c>;
+
+\t\t\t\t\tregulators {
+\t\t\t\t\t\tldo1 {
+\t\t\t\t\t\t\tregulator-name = "pm8008j_l1";
+\t\t\t\t\t\t\tregulator-min-microvolt = <944000>;
+\t\t\t\t\t\t\tregulator-max-microvolt = <1152000>;
+\t\t\t\t\t\t\tphandle = <0x7a7>;
+\t\t\t\t\t\t};
+
+\t\t\t\t\t\tldo2 {
+\t\t\t\t\t\t\tregulator-name = "pm8008j_l2";
+\t\t\t\t\t\t\tregulator-min-microvolt = <944000>;
+\t\t\t\t\t\t\tregulator-max-microvolt = <1056000>;
+\t\t\t\t\t\t\tphandle = <0x7a8>;
+\t\t\t\t\t\t};
+
+\t\t\t\t\t\tldo3 {
+\t\t\t\t\t\t\tregulator-name = "pm8008j_l3";
+\t\t\t\t\t\t\tregulator-min-microvolt = <1728000>;
+\t\t\t\t\t\t\tregulator-max-microvolt = <1800000>;
+\t\t\t\t\t\t\tphandle = <0x7a9>;
+\t\t\t\t\t\t};
+
+\t\t\t\t\t\tldo4 {
+\t\t\t\t\t\t\tregulator-name = "pm8008j_l4";
+\t\t\t\t\t\t\tregulator-min-microvolt = <1728000>;
+\t\t\t\t\t\t\tregulator-max-microvolt = <1800000>;
+\t\t\t\t\t\t\tphandle = <0x7aa>;
+\t\t\t\t\t\t};
+
+\t\t\t\t\t\tldo5 {
+\t\t\t\t\t\t\tregulator-name = "pm8008j_l5";
+\t\t\t\t\t\t\tregulator-min-microvolt = <2696000>;
+\t\t\t\t\t\t\tregulator-max-microvolt = <2904000>;
+\t\t\t\t\t\t\tphandle = <0x7ab>;
+\t\t\t\t\t\t};
+
+\t\t\t\t\t\tldo6 {
+\t\t\t\t\t\t\tregulator-name = "pm8008j_l6";
+\t\t\t\t\t\t\tregulator-min-microvolt = <2800000>;
+\t\t\t\t\t\t\tregulator-max-microvolt = <2800000>;
+\t\t\t\t\t\t\tphandle = <0x7ac>;
+\t\t\t\t\t\t};
+
+\t\t\t\t\t\tldo7 {
+\t\t\t\t\t\t\tregulator-name = "pm8008j_l7";
+\t\t\t\t\t\t\tregulator-min-microvolt = <2808000>;
+\t\t\t\t\t\t\tregulator-max-microvolt = <3600000>;
+\t\t\t\t\t\t\tphandle = <0x7ad>;
+\t\t\t\t\t\t};
+\t\t\t\t\t};
+\t\t\t\t};
 
 \t\t\t\ttypec-mux@42 {
 \t\t\t\t\tcompatible = "fcs,fsa4480";
@@ -1224,7 +2108,439 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t\t\tmboxes = <0x2a 3 0>;
 \t\t\t\tlabel = "lpass";
 \t\t\t\tqcom,remote-pid = <2>;
+
+\t\t\t\tapr {
+\t\t\t\t\tcompatible = "qcom,apr-v2";
+\t\t\t\t\tqcom,glink-channels = "apr_audio_svc";
+\t\t\t\t\tqcom,domain = <4>;
+\t\t\t\t\t#address-cells = <1>;
+\t\t\t\t\t#size-cells = <0>;
+
+\t\t\t\t\tservice@3 {
+\t\t\t\t\t\tcompatible = "qcom,q6core";
+\t\t\t\t\t\treg = <3>;
+\t\t\t\t\t\tqcom,protection-domain = "avs/audio", "msm/adsp/audio_pd";
+\t\t\t\t\t};
+
+\t\t\t\t\tservice@4 {
+\t\t\t\t\t\tcompatible = "qcom,q6afe";
+\t\t\t\t\t\treg = <4>;
+\t\t\t\t\t\tqcom,protection-domain = "avs/audio", "msm/adsp/audio_pd";
+
+\t\t\t\t\t\tdais {
+\t\t\t\t\t\t\tcompatible = "qcom,q6afe-dais";
+\t\t\t\t\t\t\t#address-cells = <1>;
+\t\t\t\t\t\t\t#size-cells = <0>;
+\t\t\t\t\t\t\t#sound-dai-cells = <1>;
+\t\t\t\t\t\t\tphandle = <0x7d6>;
+
+\t\t\t\t\t\t\tdai@20 {
+\t\t\t\t\t\t\t\treg = <20>;
+\t\t\t\t\t\t\t\tqcom,sd-lines = <1>;
+\t\t\t\t\t\t\t};
+
+\t\t\t\t\t\t\tdai@21 {
+\t\t\t\t\t\t\t\treg = <21>;
+\t\t\t\t\t\t\t\tqcom,sd-lines = <0>;
+\t\t\t\t\t\t\t};
+\t\t\t\t\t\t};
+
+\t\t\t\t\t\tclock-controller {
+\t\t\t\t\t\t\tcompatible = "qcom,q6afe-clocks";
+\t\t\t\t\t\t\t#clock-cells = <2>;
+\t\t\t\t\t\t\tphandle = <0x7d7>;
+\t\t\t\t\t\t};
+\t\t\t\t\t};
+
+\t\t\t\t\tservice@7 {
+\t\t\t\t\t\tcompatible = "qcom,q6asm";
+\t\t\t\t\t\treg = <7>;
+\t\t\t\t\t\tqcom,protection-domain = "avs/audio", "msm/adsp/audio_pd";
+
+\t\t\t\t\t\tdais {
+\t\t\t\t\t\t\tcompatible = "qcom,q6asm-dais";
+\t\t\t\t\t\t\t#address-cells = <1>;
+\t\t\t\t\t\t\t#size-cells = <0>;
+\t\t\t\t\t\t\t#sound-dai-cells = <1>;
+\t\t\t\t\t\t\tiommus = <0x28 0x1801 0x0>;
+\t\t\t\t\t\t\tphandle = <0x7d8>;
+
+\t\t\t\t\t\t\tdai@0 {
+\t\t\t\t\t\t\t\treg = <0>;
+\t\t\t\t\t\t\t};
+
+\t\t\t\t\t\t\tdai@1 {
+\t\t\t\t\t\t\t\treg = <1>;
+\t\t\t\t\t\t\t};
+
+\t\t\t\t\t\t\tdai@2 {
+\t\t\t\t\t\t\t\treg = <2>;
+\t\t\t\t\t\t\t};
+\t\t\t\t\t\t};
+\t\t\t\t\t};
+
+\t\t\t\t\tservice@8 {
+\t\t\t\t\t\tcompatible = "qcom,q6adm";
+\t\t\t\t\t\treg = <8>;
+\t\t\t\t\t\tqcom,protection-domain = "avs/audio", "msm/adsp/audio_pd";
+
+\t\t\t\t\t\trouting {
+\t\t\t\t\t\t\tcompatible = "qcom,q6adm-routing";
+\t\t\t\t\t\t\t#sound-dai-cells = <0>;
+\t\t\t\t\t\t\tphandle = <0x7d9>;
+\t\t\t\t\t\t};
+\t\t\t\t\t};
+\t\t\t\t};
 \t\t\t};
+\t\t};
+
+\t\tpinctrl-ml@33c0000 {
+\t\t\tcompatible = "qcom,sm8350-lpass-lpi-pinctrl";
+\t\t\treg = <0x33c0000 0x20000 0x3550000 0x10000>;
+\t\t\tclocks = <0x7d7 102 1 0x7d7 103 1>;
+\t\t\tclock-names = "core", "audio";
+\t\t\tgpio-controller;
+\t\t\t#gpio-cells = <2>;
+\t\t\tgpio-ranges = <0x7da 0 0 15>;
+\t\t\tphandle = <0x7da>;
+
+\t\t\ttx-swr-active-ml-state {
+\t\t\t\tphandle = <0x7db>;
+
+\t\t\t\tclk-pins {
+\t\t\t\t\tpins = "gpio0";
+\t\t\t\t\tfunction = "swr_tx_clk";
+\t\t\t\t\tdrive-strength = <4>;
+\t\t\t\t\tslew-rate = <1>;
+\t\t\t\t\tbias-disable;
+\t\t\t\t};
+
+\t\t\t\tdata-pins {
+\t\t\t\t\tpins = "gpio1", "gpio2", "gpio14";
+\t\t\t\t\tfunction = "swr_tx_data";
+\t\t\t\t\tdrive-strength = <4>;
+\t\t\t\t\tslew-rate = <1>;
+\t\t\t\t\tbias-bus-hold;
+\t\t\t\t};
+\t\t\t};
+
+\t\t\trx-swr-active-ml-state {
+\t\t\t\tphandle = <0x7dc>;
+
+\t\t\t\tclk-pins {
+\t\t\t\t\tpins = "gpio3";
+\t\t\t\t\tfunction = "swr_rx_clk";
+\t\t\t\t\tdrive-strength = <2>;
+\t\t\t\t\tslew-rate = <1>;
+\t\t\t\t\tbias-disable;
+\t\t\t\t};
+
+\t\t\t\tdata-pins {
+\t\t\t\t\tpins = "gpio4", "gpio5";
+\t\t\t\t\tfunction = "swr_rx_data";
+\t\t\t\t\tdrive-strength = <2>;
+\t\t\t\t\tslew-rate = <1>;
+\t\t\t\t\tbias-bus-hold;
+\t\t\t\t};
+\t\t\t};
+
+\t\t\tdmic01-active-ml-state {
+\t\t\t\tphandle = <0x7dd>;
+
+\t\t\t\tclk-pins {
+\t\t\t\t\tpins = "gpio6";
+\t\t\t\t\tfunction = "dmic1_clk";
+\t\t\t\t\tdrive-strength = <8>;
+\t\t\t\t\toutput-high;
+\t\t\t\t};
+
+\t\t\t\tdata-pins {
+\t\t\t\t\tpins = "gpio7";
+\t\t\t\t\tfunction = "dmic1_data";
+\t\t\t\t\tdrive-strength = <8>;
+\t\t\t\t\tinput-enable;
+\t\t\t\t};
+\t\t\t};
+
+\t\t\tdmic23-active-ml-state {
+\t\t\t\tphandle = <0x7de>;
+
+\t\t\t\tclk-pins {
+\t\t\t\t\tpins = "gpio8";
+\t\t\t\t\tfunction = "dmic2_clk";
+\t\t\t\t\tdrive-strength = <8>;
+\t\t\t\t\toutput-high;
+\t\t\t\t};
+
+\t\t\t\tdata-pins {
+\t\t\t\t\tpins = "gpio9";
+\t\t\t\t\tfunction = "dmic2_data";
+\t\t\t\t\tdrive-strength = <8>;
+\t\t\t\t\tinput-enable;
+\t\t\t\t};
+\t\t\t};
+
+\t\t\tdmic45-active-ml-state {
+\t\t\t\tphandle = <0x7ea>;
+
+\t\t\t\tclk-pins {
+\t\t\t\t\tpins = "gpio12";
+\t\t\t\t\tfunction = "dmic3_clk";
+\t\t\t\t\tdrive-strength = <8>;
+\t\t\t\t\toutput-high;
+\t\t\t\t};
+
+\t\t\t\tdata-pins {
+\t\t\t\t\tpins = "gpio13";
+\t\t\t\t\tfunction = "dmic3_data";
+\t\t\t\t\tdrive-strength = <8>;
+\t\t\t\t\tinput-enable;
+\t\t\t\t};
+\t\t\t};
+\t\t};
+
+\t\tclock-controller-ml@3300000 {
+\t\t\tcompatible = "qcom,qcm6490-lpassaudiocc";
+\t\t\treg = <0x3300000 0x30000 0x32a9000 0x1000>;
+\t\t\t#reset-cells = <1>;
+\t\t\tphandle = <0x7df>;
+\t\t};
+
+\t\tcodec-ml@3370000 {
+\t\t\tcompatible = "qcom,sc7280-lpass-va-macro";
+\t\t\treg = <0x3370000 0x1000>;
+\t\t\tclocks = <0x7d7 56 1 0x7d7 102 1 0x7d7 103 1>;
+\t\t\tclock-names = "mclk", "macro", "dcodec";
+\t\t\tpinctrl-names = "default";
+\t\t\tpinctrl-0 = <0x7dd 0x7de 0x7ea>;
+\t\t\tqcom,dmic-sample-rate = <600000>;
+\t\t\tvdd-micb-supply = <0x70a>;
+\t\t\t#clock-cells = <0>;
+\t\t\tclock-output-names = "fsgen";
+\t\t\t#sound-dai-cells = <1>;
+\t\t\tstatus = "okay";
+\t\t\tphandle = <0x7e0>;
+\t\t};
+
+\t\tcodec-ml@3200000 {
+\t\t\tcompatible = "qcom,sc7280-lpass-rx-macro";
+\t\t\treg = <0x3200000 0x1000>;
+\t\t\tpinctrl-names = "default";
+\t\t\tpinctrl-0 = <0x7dc>;
+\t\t\tclocks = <0x7d7 59 1 0x7d7 60 1 0x7d7 102 1 0x7d7 103 1 0x7e0>;
+\t\t\tclock-names = "mclk", "npl", "macro", "dcodec", "fsgen";
+\t\t\t#clock-cells = <0>;
+\t\t\tclock-output-names = "mclk";
+\t\t\t#sound-dai-cells = <1>;
+\t\t\tstatus = "okay";
+\t\t\tphandle = <0x7e1>;
+\t\t};
+
+\t\tsoundwire-ml@3210000 {
+\t\t\tcompatible = "qcom,soundwire-v1.6.0";
+\t\t\treg = <0x3210000 0x2000>;
+\t\t\tinterrupts = <0 155 4>;
+\t\t\tclocks = <0x7e1>;
+\t\t\tclock-names = "iface";
+\t\t\tresets = <0x7df 0>;
+\t\t\treset-names = "swr_audio_cgcr";
+\t\t\tlabel = "RX";
+\t\t\tqcom,din-ports = <1>;
+\t\t\tqcom,dout-ports = <6>;
+\t\t\tqcom,ports-sinterval = /bits/ 16 <0x03 0x3f 0x1f 0x07 0x00 0x18f 0x03>;
+\t\t\tqcom,ports-offset1 = /bits/ 8 <0x00 0x00 0x0b 0x01 0x00 0x00 0x00>;
+\t\t\tqcom,ports-offset2 = /bits/ 8 <0x00 0x00 0x0b 0x00 0x00 0x00 0x00>;
+\t\t\tqcom,ports-hstart = /bits/ 8 <0xff 0x03 0xff 0xff 0xff 0x08 0xff>;
+\t\t\tqcom,ports-hstop = /bits/ 8 <0xff 0x06 0xff 0xff 0xff 0x08 0xff>;
+\t\t\tqcom,ports-word-length = /bits/ 8 <0x01 0x07 0x04 0xff 0xff 0x0f 0xff>;
+\t\t\tqcom,ports-block-pack-mode = /bits/ 8 <0xff 0x00 0x01 0xff 0xff 0x00 0xff>;
+\t\t\tqcom,ports-block-group-count = /bits/ 8 <0xff 0xff 0xff 0xff 0x00 0x00 0xff>;
+\t\t\tqcom,ports-lane-control = /bits/ 8 <0x01 0x00 0x00 0x00 0x00 0x00 0x00>;
+\t\t\t#address-cells = <2>;
+\t\t\t#size-cells = <0>;
+\t\t\t#sound-dai-cells = <1>;
+\t\t\tstatus = "okay";
+\t\t\tphandle = <0x7e2>;
+
+\t\t\tcodec@0,4 {
+\t\t\t\tcompatible = "sdw20217010d00";
+\t\t\t\treg = <0 4>;
+\t\t\t\tqcom,rx-port-mapping = <1 2 3 4 5>;
+\t\t\t\tphandle = <0x7e3>;
+\t\t\t};
+\t\t};
+
+\t\tcodec-ml@3220000 {
+\t\t\tcompatible = "qcom,sc7280-lpass-tx-macro";
+\t\t\treg = <0x3220000 0x1000>;
+\t\t\tpinctrl-names = "default";
+\t\t\tpinctrl-0 = <0x7db>;
+\t\t\tclocks = <0x7d7 57 1 0x7d7 58 1 0x7d7 102 1 0x7d7 103 1 0x7e0>;
+\t\t\tclock-names = "mclk", "npl", "macro", "dcodec", "fsgen";
+\t\t\t#clock-cells = <0>;
+\t\t\tclock-output-names = "mclk";
+\t\t\t#sound-dai-cells = <1>;
+\t\t\tstatus = "okay";
+\t\t\tphandle = <0x7e4>;
+\t\t};
+
+\t\tsoundwire-ml@3230000 {
+\t\t\tcompatible = "qcom,soundwire-v1.6.0";
+\t\t\treg = <0x3230000 0x2000>;
+\t\t\tinterrupts-extended = <0x01 0 166 4 0x29 130 4>;
+\t\t\tinterrupt-names = "core", "wakeup";
+\t\t\tclocks = <0x7e4>;
+\t\t\tclock-names = "iface";
+\t\t\tresets = <0x7df 1>;
+\t\t\treset-names = "swr_audio_cgcr";
+\t\t\tlabel = "TX";
+\t\t\tqcom,din-ports = <4>;
+\t\t\tqcom,dout-ports = <0>;
+\t\t\tqcom,ports-sinterval-low = /bits/ 8 <0x01 0x01 0x03 0x03>;
+\t\t\tqcom,ports-offset1 = /bits/ 8 <0x00 0x00 0x01 0x01>;
+\t\t\tqcom,ports-offset2 = /bits/ 8 <0x00 0x00 0x00 0x00>;
+\t\t\tqcom,ports-hstart = /bits/ 8 <0xff 0xff 0xff 0xff>;
+\t\t\tqcom,ports-hstop = /bits/ 8 <0xff 0xff 0xff 0xff>;
+\t\t\tqcom,ports-word-length = /bits/ 8 <0xff 0xff 0xff 0xff>;
+\t\t\tqcom,ports-block-pack-mode = /bits/ 8 <0xff 0xff 0xff 0xff>;
+\t\t\tqcom,ports-block-group-count = /bits/ 8 <0xff 0xff 0xff 0xff>;
+\t\t\tqcom,ports-lane-control = /bits/ 8 <0x01 0x02 0x00 0x00>;
+\t\t\t#address-cells = <2>;
+\t\t\t#size-cells = <0>;
+\t\t\t#sound-dai-cells = <1>;
+\t\t\tstatus = "okay";
+\t\t\tphandle = <0x7e5>;
+
+\t\t\tcodec@0,3 {
+\t\t\t\tcompatible = "sdw20217010d00";
+\t\t\t\treg = <0 3>;
+\t\t\t\tqcom,tx-port-mapping = <1 1 2 3>;
+\t\t\t\tphandle = <0x7e6>;
+\t\t\t};
+\t\t};
+
+\t\tremoteproc-ml@5c00000 {
+\t\t\tcompatible = "qcom,sm8350-slpi-pas";
+\t\t\treg = <0x5c00000 0x4000>;
+\t\t\tinterrupts-extended = <0x29 9 1 0xcc 0 1 0xcc 1 1 0xcc 2 1 0xcc 3 1>;
+\t\t\tinterrupt-names = "wdog", "fatal", "ready", "handover", "stop-ack";
+\t\t\tclocks = <0x701 0>;
+\t\t\tclock-names = "xo";
+\t\t\tpower-domains = <0x702 4 0x702 5>;
+\t\t\tpower-domain-names = "lcx", "lmx";
+\t\t\tmemory-region = <0xcb>;
+\t\t\tqcom,qmp = <0x2d>;
+\t\t\tqcom,smem-states = <0xcd 0>;
+\t\t\tqcom,smem-state-names = "stop";
+\t\t\tfirmware-name = "qcom/sm8350/slpi.mdt";
+\t\t\tstatus = "okay";
+
+\t\t\tglink-edge {
+\t\t\t\tinterrupts-extended = <0x2a 4 0 1>;
+\t\t\t\tmboxes = <0x2a 4 0>;
+\t\t\t\tlabel = "slpi";
+\t\t\t\tqcom,remote-pid = <3>;
+
+\t\t\t\tfastrpc {
+\t\t\t\t\tcompatible = "qcom,fastrpc";
+\t\t\t\t\tqcom,glink-channels = "fastrpcglink-apps-dsp";
+\t\t\t\t\tlabel = "sdsp";
+\t\t\t\t\tqcom,non-secure-domain;
+\t\t\t\t\t#address-cells = <1>;
+\t\t\t\t\t#size-cells = <0>;
+
+\t\t\t\t\tcompute-cb@1 {
+\t\t\t\t\t\tcompatible = "qcom,fastrpc-compute-cb";
+\t\t\t\t\t\treg = <1>;
+\t\t\t\t\t\tiommus = <0x28 0x541 0>;
+\t\t\t\t\t};
+
+\t\t\t\t\tcompute-cb@2 {
+\t\t\t\t\t\tcompatible = "qcom,fastrpc-compute-cb";
+\t\t\t\t\t\treg = <2>;
+\t\t\t\t\t\tiommus = <0x28 0x542 0>;
+\t\t\t\t\t};
+
+\t\t\t\t\tcompute-cb@3 {
+\t\t\t\t\t\tcompatible = "qcom,fastrpc-compute-cb";
+\t\t\t\t\t\treg = <3>;
+\t\t\t\t\t\tiommus = <0x28 0x543 0>;
+\t\t\t\t\t};
+\t\t\t\t};
+\t\t\t};
+\t\t};
+
+\t\tsram-ml@14680000 {
+\t\t\tcompatible = "qcom,imem", "mmio-sram";
+\t\t\treg = <0x14680000 0x3f000>;
+\t\t\t#address-cells = <1>;
+\t\t\t#size-cells = <1>;
+\t\t\tranges = <0 0x14680000 0x3f000>;
+
+\t\t\tmodem-tables@3d000 {
+\t\t\t\treg = <0x3d000 0x2000>;
+\t\t\t\tphandle = <0x7f0>;
+\t\t\t};
+\t\t};
+
+\t\tipa-ml@1e40000 {
+\t\t\tcompatible = "qcom,sm8350-ipa";
+\t\t\tiommus = <0x28 0x5c0 0 0x28 0x5c2 0>;
+\t\t\treg = <0x1e40000 0x8000 0x1e50000 0x4b20 0x1e04000 0x23000>;
+\t\t\treg-names = "ipa-reg", "ipa-shared", "gsi";
+\t\t\tinterrupts-extended = <0x01 0 654 1 0x01 0 432 4 0xc8 0 1 0xc8 1 1>;
+\t\t\tinterrupt-names = "ipa", "gsi", "ipa-clock-query", "ipa-setup-ready";
+\t\t\tclocks = <0x701 12>;
+\t\t\tclock-names = "core";
+\t\t\tinterconnects = <0x89 5 0 0x8a 1 0 0x8e 2 0 0x8f 20 0>;
+\t\t\tinterconnect-names = "memory", "config";
+\t\t\tqcom,qmp = <0x2d>;
+\t\t\tqcom,smem-states = <0xc7 0 0xc7 1>;
+\t\t\tqcom,smem-state-names = "ipa-clock-enabled-valid", "ipa-clock-enabled";
+\t\t\tqcom,gsi-loader = "self";
+\t\t\tmemory-region = <0x2ca>;
+\t\t\tsram = <0x7f0>;
+\t\t\tfirmware-name = "qcom/sm8350/ipa_fws.mdt";
+\t\t\tstatus = "okay";
+\t\t};
+
+\t\tremoteproc-ml@4080000 {
+\t\t\tcompatible = "qcom,sm8350-mpss-pas";
+\t\t\treg = <0x4080000 0x10000>;
+\t\t\tinterrupts-extended = <0x01 0 264 1 0xb8 0 1 0xb8 1 1 0xb8 2 1 0xb8 3 1 0xb8 7 1>;
+\t\t\tinterrupt-names = "wdog", "fatal", "ready", "handover", "stop-ack", "shutdown-ack";
+\t\t\tclocks = <0x701 0>;
+\t\t\tclock-names = "xo";
+\t\t\tpower-domains = <0x702 0 0x702 12>;
+\t\t\tpower-domain-names = "cx", "mss";
+\t\t\tinterconnects = <0x8a 0 0 0x8a 1 0>;
+\t\t\tmemory-region = <0xb7>;
+\t\t\tqcom,qmp = <0x2d>;
+\t\t\tqcom,smem-states = <0xb9 0>;
+\t\t\tqcom,smem-state-names = "stop";
+\t\t\tfirmware-name = "qcom/sm8350/modem.mdt";
+\t\t\tstatus = "okay";
+
+\t\t\tglink-edge {
+\t\t\t\tinterrupts-extended = <0x2a 2 0 1>;
+\t\t\t\tmboxes = <0x2a 2 0>;
+\t\t\t\tlabel = "modem";
+\t\t\t\tqcom,remote-pid = <1>;
+\t\t\t};
+\t\t};
+
+"""
+
+    nfc_ml_nodes = """\t\tdma-controller-ml@800000 {
+\t\t\tcompatible = "qcom,sm8350-gpi-dma", "qcom,sm6350-gpi-dma";
+\t\t\t#dma-cells = <3>;
+\t\t\treg = <0x800000 0x60000>;
+\t\t\tinterrupts = <0 588 4 0 589 4 0 590 4 0 591 4 0 592 4 0 593 4 0 594 4 0 595 4 0 596 4 0 597 4 0 598 4 0 599 4>;
+\t\t\tdma-channels = <12>;
+\t\t\tdma-channel-mask = <0xff>;
+\t\t\tiommus = <0x28 0x5f6 0>;
+\t\t\tstatus = "okay";
+\t\t\tphandle = <0x79a>;
 \t\t};
 
 """
@@ -1408,7 +2724,498 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 
     dts = insert_before_node(dts, "/soc/ufshc@1d84000", ufs_ml_nodes)
     dts = insert_before_node(dts, "/soc/ssusb@a600000", usb_ml_nodes)
+    dts = insert_before_node(dts, "/soc/qcom,qupv3_2_geni_se@8c0000", nfc_ml_nodes)
     dts = insert_before_node(dts, "/soc/qcom,mdss_mdp@ae00000", mdss_ml_nodes)
+
+    wlan_bt_ml_nodes = """\t\tgeniqup-ml@8c0000 {
+\t\t\tcompatible = "qcom,geni-se-qup";
+\t\t\treg = <0x8c0000 0x6000>;
+\t\t\tclock-names = "m-ahb", "s-ahb";
+\t\t\tclocks = <0x2e 125 0x2e 126>;
+\t\t\tiommus = <0x28 0x5e3 0>;
+\t\t\t#address-cells = <1>;
+\t\t\t#size-cells = <1>;
+\t\t\tranges;
+\t\t\tstatus = "okay";
+
+\t\t\ti2c-ml@884000 {
+\t\t\t\tcompatible = "qcom,geni-i2c";
+\t\t\t\treg = <0x884000 0x4000>;
+\t\t\t\tclock-names = "se";
+\t\t\t\tclocks = <0x2e 111>;
+\t\t\t\tpinctrl-names = "default";
+\t\t\t\tpinctrl-0 = <0x798>;
+\t\t\t\tinterrupts = <0 583 4>;
+\t\t\t\tdmas = <0x79a 0 1 3 0x79a 1 1 3>;
+\t\t\t\tdma-names = "tx", "rx";
+\t\t\t\tclock-frequency = <1000000>;
+\t\t\t\t#address-cells = <1>;
+\t\t\t\t#size-cells = <0>;
+\t\t\t\tstatus = "okay";
+
+\t\t\t\tnfc@28 {
+\t\t\t\t\tcompatible = "nxp,nxp-nci-i2c";
+\t\t\t\t\treg = <0x28>;
+\t\t\t\t\tinterrupt-parent = <0x90>;
+\t\t\t\t\tinterrupts = <87 1>;
+\t\t\t\t\tenable-gpios = <0x90 62 0>;
+\t\t\t\t\tfirmware-gpios = <0x90 86 0>;
+\t\t\t\t\tpinctrl-names = "default";
+\t\t\t\t\tpinctrl-0 = <0x799>;
+\t\t\t\t};
+\t\t\t};
+
+\t\t\tserial@890000 {
+\t\t\t\tcompatible = "qcom,geni-uart";
+\t\t\t\treg = <0x890000 0x4000>;
+\t\t\t\tclock-names = "se";
+\t\t\t\tclocks = <0x2e 117>;
+\t\t\t\tpinctrl-names = "default";
+\t\t\t\tpinctrl-0 = <0x781>;
+\t\t\t\tinterrupts = <0 586 4>;
+\t\t\t\tpower-domains = <0x702 0>;
+\t\t\t\toperating-points-v2 = <0x709>;
+\t\t\t\tstatus = "okay";
+
+\t\t\t\tbluetooth {
+\t\t\t\t\tcompatible = "qcom,wcn6855-bt";
+\t\t\t\t\tvddrfacmn-supply = <0x773>;
+\t\t\t\t\tvddaon-supply = <0x774>;
+\t\t\t\t\tvddwlcx-supply = <0x775>;
+\t\t\t\t\tvddwlmx-supply = <0x776>;
+\t\t\t\t\tvddbtcmx-supply = <0x777>;
+\t\t\t\t\tvddrfa0p8-supply = <0x77a>;
+\t\t\t\t\tvddrfa1p2-supply = <0x77b>;
+\t\t\t\t\tvddrfa1p7-supply = <0x77c>;
+\t\t\t\t\tmax-speed = <3200000>;
+\t\t\t\t};
+\t\t\t};
+\t\t};
+
+\t\tphy-ml@1c06000 {
+\t\t\tcompatible = "qcom,sm8350-qmp-gen3x1-pcie-phy";
+\t\t\treg = <0x1c06000 0x2000>;
+\t\t\tclocks = <0x2e 46 0x2e 48 0x2e 49 0x2e 44 0x2e 52>;
+\t\t\tclock-names = "aux", "cfg_ahb", "ref", "rchng", "pipe";
+\t\t\tresets = <0x2e 7>;
+\t\t\treset-names = "phy";
+\t\t\tassigned-clocks = <0x2e 44>;
+\t\t\tassigned-clock-rates = <100000000>;
+\t\t\tvdda-phy-supply = <0x715>;
+\t\t\tvdda-pll-supply = <0x716>;
+\t\t\t#clock-cells = <0>;
+\t\t\tclock-output-names = "pcie_0_pipe_clk";
+\t\t\t#phy-cells = <0>;
+\t\t\tstatus = "okay";
+\t\t\tphandle = <0x782>;
+\t\t};
+
+\t\tpcie-ml@1c00000 {
+\t\t\tcompatible = "qcom,pcie-sm8350";
+\t\t\treg = <0x1c00000 0x3000 0x60000000 0xf1d 0x60000f20 0xa8 0x60001000 0x1000 0x60100000 0x100000>;
+\t\t\treg-names = "parf", "dbi", "elbi", "atu", "config";
+\t\t\tdevice_type = "pci";
+\t\t\tlinux,pci-domain = <0>;
+\t\t\tbus-range = <0x00 0xff>;
+\t\t\tnum-lanes = <1>;
+\t\t\t#address-cells = <3>;
+\t\t\t#size-cells = <2>;
+\t\t\tranges = <0x01000000 0x0 0x00000000 0x60200000 0x0 0x100000>,
+\t\t\t\t <0x02000000 0x0 0x60300000 0x60300000 0x0 0x3d00000>;
+\t\t\tinterrupts = <0 141 4 0 142 4 0 143 4 0 144 4 0 145 4 0 146 4 0 147 4 0 148 4 0 140 4>;
+\t\t\tinterrupt-names = "msi0", "msi1", "msi2", "msi3", "msi4", "msi5", "msi6", "msi7", "global";
+\t\t\t#interrupt-cells = <1>;
+\t\t\tinterrupt-map-mask = <0 0 0 0x7>;
+\t\t\tinterrupt-map = <0 0 0 1 0x01 0 149 4>,
+\t\t\t\t\t<0 0 0 2 0x01 0 150 4>,
+\t\t\t\t\t<0 0 0 3 0x01 0 151 4>,
+\t\t\t\t\t<0 0 0 4 0x01 0 152 4>;
+\t\t\tinterconnects = <0x8d 6 0 0x8a 1 0>,
+\t\t\t\t\t<0x8e 2 0 0x8f 25 0>;
+\t\t\tinterconnect-names = "pcie-mem", "cpu-pcie";
+\t\t\tclocks = <0x2e 46 0x2e 48 0x2e 50 0x2e 54 0x2e 55 0x2e 13 0x2e 26 0x2e 12 0x2e 11>;
+\t\t\tclock-names = "aux", "cfg", "bus_master", "bus_slave", "slave_q2a", "tbu", "ddrss_sf_tbu", "aggre1", "aggre0";
+\t\t\tiommu-map = <0x0 0x28 0x1c00 0x0 0x1>,
+\t\t\t\t    <0x100 0x28 0x1c01 0x0 0x1>;
+\t\t\tresets = <0x2e 4>;
+\t\t\treset-names = "pci";
+\t\t\tpower-domains = <0x2e 0>;
+\t\t\tphys = <0x782>;
+\t\t\tphy-names = "pciephy";
+\t\t\tpinctrl-names = "default";
+\t\t\tpinctrl-0 = <0x780>;
+\t\t\tperst-gpios = <0x90 94 1>;
+\t\t\twake-gpios = <0x90 96 0>;
+\t\t\tmax-link-speed = <2>;
+\t\t\tstatus = "okay";
+\t\t\tphandle = <0x783>;
+
+\t\t\tpcie@0 {
+\t\t\t\tdevice_type = "pci";
+\t\t\t\treg = <0x0 0x0 0x0 0x0 0x0>;
+\t\t\t\tbus-range = <0x01 0xff>;
+\t\t\t\t#address-cells = <3>;
+\t\t\t\t#size-cells = <2>;
+\t\t\t\tranges;
+
+\t\t\t\twifi@0 {
+\t\t\t\t\tcompatible = "pci17cb,1103";
+\t\t\t\t\treg = <0x10000 0x0 0x0 0x0 0x0>;
+\t\t\t\t\tvddrfacmn-supply = <0x773>;
+\t\t\t\t\tvddaon-supply = <0x774>;
+\t\t\t\t\tvddwlcx-supply = <0x775>;
+\t\t\t\t\tvddwlmx-supply = <0x776>;
+\t\t\t\t\tvddpcie1p8-supply = <0x778>;
+\t\t\t\t\tvddpcie0p9-supply = <0x779>;
+\t\t\t\t\tvddrfa0p8-supply = <0x77a>;
+\t\t\t\t\tvddrfa1p2-supply = <0x77b>;
+\t\t\t\t\tvddrfa1p8-supply = <0x77c>;
+\t\t\t\t};
+\t\t\t};
+\t\t};
+
+"""
+    dts = insert_before_node(dts, "/soc/qcom,pcie@1c00000", wlan_bt_ml_nodes)
+    dts = replace_node_body(
+        dts,
+        "/aliases",
+        lambda b: set_prop(b, "serial1", '\t\tserial1 = "/soc/geniqup-ml@8c0000/serial@890000";'),
+    )
+
+    camera_ml_nodes = """\t\tcci-ml@ac4f000 {
+\t\t\tcompatible = "qcom,sm8350-cci", "qcom,msm8996-cci";
+\t\t\t#address-cells = <1>;
+\t\t\t#size-cells = <0>;
+\t\t\treg = <0xac4f000 0x1000>;
+\t\t\tinterrupts = <0 460 1>;
+\t\t\tpower-domains = <0x31 6>;
+\t\t\tclocks = <0x31 5 0x31 118 0x31 13 0x31 8 0x31 9>;
+\t\t\tclock-names = "camnoc_axi", "slow_ahb_src", "cpas_ahb", "cci", "cci_src";
+\t\t\tpinctrl-names = "default", "sleep";
+\t\t\tpinctrl-0 = <0x7c2>;
+\t\t\tpinctrl-1 = <0x7c3>;
+\t\t\tstatus = "okay";
+
+\t\t\ti2c-bus@0 {
+\t\t\t\treg = <0>;
+\t\t\t\tclock-frequency = <400000>;
+\t\t\t\t#address-cells = <1>;
+\t\t\t\t#size-cells = <0>;
+\t\t\t};
+
+\t\t\ti2c-bus@1 {
+\t\t\t\treg = <1>;
+\t\t\t\tclock-frequency = <400000>;
+\t\t\t\t#address-cells = <1>;
+\t\t\t\t#size-cells = <0>;
+\t\t\t};
+\t\t};
+
+\t\tcci-ml@ac50000 {
+\t\t\tcompatible = "qcom,sm8350-cci", "qcom,msm8996-cci";
+\t\t\t#address-cells = <1>;
+\t\t\t#size-cells = <0>;
+\t\t\treg = <0xac50000 0x1000>;
+\t\t\tinterrupts = <0 271 1>;
+\t\t\tpower-domains = <0x31 6>;
+\t\t\tclocks = <0x31 5 0x31 118 0x31 13 0x31 10 0x31 11>;
+\t\t\tclock-names = "camnoc_axi", "slow_ahb_src", "cpas_ahb", "cci", "cci_src";
+\t\t\tpinctrl-names = "default", "sleep";
+\t\t\tpinctrl-0 = <0x7c4>;
+\t\t\tpinctrl-1 = <0x7c5>;
+\t\t\tstatus = "okay";
+
+\t\t\ti2c-bus@0 {
+\t\t\t\treg = <0>;
+\t\t\t\tclock-frequency = <400000>;
+\t\t\t\t#address-cells = <1>;
+\t\t\t\t#size-cells = <0>;
+\t\t\t};
+
+\t\t\ti2c-bus@1 {
+\t\t\t\treg = <1>;
+\t\t\t\tclock-frequency = <400000>;
+\t\t\t\t#address-cells = <1>;
+\t\t\t\t#size-cells = <0>;
+
+\t\t\t\tcamera@36 {
+\t\t\t\t\tcompatible = "ovti,ov13b10";
+\t\t\t\t\treg = <0x36>;
+\t\t\t\t\tclocks = <0x31 84>;
+\t\t\t\t\tassigned-clocks = <0x31 84>;
+\t\t\t\t\tassigned-clock-rates = <19200000>;
+\t\t\t\t\tpinctrl-names = "default";
+\t\t\t\t\tpinctrl-0 = <0x7c6>;
+\t\t\t\t\treset-gpios = <0x90 117 1>;
+\t\t\t\t\tdovdd-supply = <0x7a4>;
+\t\t\t\t\tavdd-supply = <0x7a2>;
+\t\t\t\t\tdvdd-supply = <0x7a1>;
+\t\t\t\t\torientation = <1>;
+\t\t\t\t\trotation = <90>;
+
+\t\t\t\t\tport {
+\t\t\t\t\t\tendpoint {
+\t\t\t\t\t\t\tbus-type = <4>;
+\t\t\t\t\t\t\tdata-lanes = <1 2 3 4>;
+\t\t\t\t\t\t\tlink-frequencies = /bits/ 64 <560000000>;
+\t\t\t\t\t\t\tremote-endpoint = <0x7af>;
+\t\t\t\t\t\t\tphandle = <0x7ae>;
+\t\t\t\t\t\t};
+\t\t\t\t\t};
+\t\t\t\t};
+\t\t\t};
+\t\t};
+
+\t\tisp-ml@ac6a000 {
+\t\t\tcompatible = "qcom,sm8350-camss";
+\t\t\tstatus = "okay";
+\t\t\treg = <0xac6a000 0x2000>,
+\t\t\t      <0xac6c000 0x2000>,
+\t\t\t      <0xac6e000 0x2000>,
+\t\t\t      <0xac70000 0x2000>,
+\t\t\t      <0xac72000 0x2000>,
+\t\t\t      <0xac74000 0x2000>,
+\t\t\t      <0xacb4000 0xd000>,
+\t\t\t      <0xacc3000 0xd000>,
+\t\t\t      <0xacef000 0xd000>,
+\t\t\t      <0xacd9000 0x2200>,
+\t\t\t      <0xacdb200 0x2200>;
+\t\t\treg-names = "csiphy0", "csiphy1", "csiphy2", "csiphy3", "csiphy4", "csiphy5",
+\t\t\t\t    "vfe0", "vfe1", "vfe2", "vfe_lite0", "vfe_lite1";
+\t\t\tinterrupts = <0 477 1>, <0 478 1>, <0 479 1>, <0 448 1>, <0 122 1>, <0 89 1>,
+\t\t\t\t     <0 464 1>, <0 466 1>, <0 640 1>, <0 468 1>, <0 359 1>,
+\t\t\t\t     <0 465 1>, <0 467 1>, <0 641 1>, <0 469 1>, <0 360 1>;
+\t\t\tinterrupt-names = "csiphy0", "csiphy1", "csiphy2", "csiphy3", "csiphy4", "csiphy5",
+\t\t\t\t\t  "csid0", "csid1", "csid2", "csid3", "csid4",
+\t\t\t\t\t  "vfe0", "vfe1", "vfe2", "vfe_lite0", "vfe_lite1";
+\t\t\tpower-domains = <0x31 3>, <0x31 4>, <0x31 5>, <0x31 6>;
+\t\t\tpower-domain-names = "ife0", "ife1", "ife2", "top";
+\t\t\tclocks = <0x2e 21>, <0x2e 22>,
+\t\t\t\t <0x31 5>, <0x31 6>, <0x31 12>, <0x31 13>,
+\t\t\t\t <0x31 27>, <0x31 15>, <0x31 28>, <0x31 17>,
+\t\t\t\t <0x31 29>, <0x31 19>, <0x31 30>, <0x31 21>,
+\t\t\t\t <0x31 31>, <0x31 23>, <0x31 32>, <0x31 25>,
+\t\t\t\t <0x31 118>,
+\t\t\t\t <0x31 38>, <0x31 40>, <0x31 41>, <0x31 43>, <0x31 44>, <0x31 39>,
+\t\t\t\t <0x31 47>, <0x31 49>, <0x31 50>, <0x31 52>, <0x31 53>, <0x31 48>,
+\t\t\t\t <0x31 56>, <0x31 58>, <0x31 59>, <0x31 61>, <0x31 62>, <0x31 57>,
+\t\t\t\t <0x31 64>, <0x31 65>, <0x31 66>, <0x31 68>, <0x31 69>;
+\t\t\tclock-names = "cam_hf_axi", "cam_sf_axi",
+\t\t\t\t      "camnoc_axi", "camnoc_axi_src", "core_ahb", "cpas_ahb",
+\t\t\t\t      "csiphy0", "csiphy0_timer", "csiphy1", "csiphy1_timer",
+\t\t\t\t      "csiphy2", "csiphy2_timer", "csiphy3", "csiphy3_timer",
+\t\t\t\t      "csiphy4", "csiphy4_timer", "csiphy5", "csiphy5_timer",
+\t\t\t\t      "slow_ahb_src",
+\t\t\t\t      "vfe0_ahb", "vfe0_axi", "vfe0", "vfe0_cphy_rx", "vfe0_csid", "vfe0_areg",
+\t\t\t\t      "vfe1_ahb", "vfe1_axi", "vfe1", "vfe1_cphy_rx", "vfe1_csid", "vfe1_areg",
+\t\t\t\t      "vfe2_ahb", "vfe2_axi", "vfe2", "vfe2_cphy_rx", "vfe2_csid", "vfe2_areg",
+\t\t\t\t      "vfe_lite_ahb", "vfe_lite_axi", "vfe_lite", "vfe_lite_cphy_rx", "vfe_lite_csid";
+\t\t\tiommus = <0x28 0x800 0x440>, <0x28 0x840 0x440>,
+\t\t\t\t <0x28 0xc00 0x440>, <0x28 0xc40 0x440>;
+\t\t\tinterconnects = <0x8e 2 0 0x8f 7 0>,
+\t\t\t\t\t<0xc4 0 0 0x8a 1 0>,
+\t\t\t\t\t<0xc4 2 0 0x8a 1 0>,
+\t\t\t\t\t<0xc4 1 0 0x8a 1 0>;
+\t\t\tinterconnect-names = "cam_ahb", "cam_hf_0_mnoc", "cam_sf_0_mnoc", "cam_sf_icp_mnoc";
+\t\t\tvdda-phy-supply = <0x715>;
+\t\t\tvdda-pll-supply = <0x716>;
+
+\t\t\tports {
+\t\t\t\t#address-cells = <1>;
+\t\t\t\t#size-cells = <0>;
+
+\t\t\t\tport@3 {
+\t\t\t\t\treg = <3>;
+
+\t\t\t\t\tendpoint {
+\t\t\t\t\t\tbus-type = <4>;
+\t\t\t\t\t\tclock-lanes = <7>;
+\t\t\t\t\t\tdata-lanes = <0 1 2 3>;
+\t\t\t\t\t\tremote-endpoint = <0x7ae>;
+\t\t\t\t\t\tphandle = <0x7af>;
+\t\t\t\t\t};
+\t\t\t\t};
+\t\t\t};
+\t\t};
+
+"""
+    dts = insert_before_node(dts, "/soc/qcom,cci0", camera_ml_nodes)
+
+    audio_root_nodes = """\taudio-codec-ml {
+\t\tcompatible = "qcom,wcd9385-codec";
+\t\tpinctrl-0 = <0x7d1>;
+\t\tpinctrl-names = "default";
+\t\tqcom,mbhc-buttons-vthreshold-microvolt = <75000 150000 237000 500000 500000 500000 500000 500000>;
+\t\tqcom,mbhc-headset-vthreshold-microvolt = <2600000>;
+\t\tqcom,mbhc-headphone-vthreshold-microvolt = <75000>;
+\t\tqcom,micbias1-microvolt = <2750000>;
+\t\tqcom,micbias2-microvolt = <2750000>;
+\t\tqcom,micbias3-microvolt = <2750000>;
+\t\tqcom,micbias4-microvolt = <2750000>;
+\t\tqcom,rx-device = <0x7e3>;
+\t\tqcom,tx-device = <0x7e6>;
+\t\treset-gpios = <0x90 88 1>;
+\t\tvdd-buck-supply = <0x70a>;
+\t\tvdd-rxtx-supply = <0x70a>;
+\t\tvdd-io-supply = <0x70a>;
+\t\tvdd-mic-bias-supply = <0x71c>;
+\t\t#sound-dai-cells = <1>;
+\t\tphandle = <0x7e7>;
+\t};
+
+\tsound-ml {
+\t\tcompatible = "qcom,sm8250-sndcard";
+\t\tmodel = "Xiaomi Mi 11";
+\t\tpinctrl-names = "default", "sleep";
+\t\tpinctrl-0 = <0x7d2>;
+\t\tpinctrl-1 = <0x7d3>;
+\t\taudio-routing =
+\t\t\t"AMIC1", "MIC BIAS1",
+\t\t\t"AMIC2", "MIC BIAS2",
+\t\t\t"AMIC3", "MIC BIAS3",
+\t\t\t"AMIC4", "MIC BIAS3",
+\t\t\t"AMIC5", "MIC BIAS4",
+\t\t\t"TX DMIC0", "MIC BIAS3",
+\t\t\t"TX DMIC1", "MIC BIAS3",
+\t\t\t"TX DMIC2", "MIC BIAS1",
+\t\t\t"TX DMIC3", "MIC BIAS1",
+\t\t\t"TX DMIC4", "MIC BIAS4",
+\t\t\t"TX DMIC5", "MIC BIAS4",
+\t\t\t"TX DMIC0", "VA DMIC0",
+\t\t\t"TX DMIC1", "VA DMIC1",
+\t\t\t"TX DMIC2", "VA DMIC2",
+\t\t\t"TX DMIC3", "VA DMIC3",
+\t\t\t"TX DMIC4", "VA DMIC4",
+\t\t\t"TX DMIC5", "VA DMIC5",
+\t\t\t"VA DMIC0", "VA_MCLK",
+\t\t\t"VA DMIC1", "VA_MCLK",
+\t\t\t"VA DMIC2", "VA_MCLK",
+\t\t\t"VA DMIC3", "VA_MCLK",
+\t\t\t"VA DMIC4", "VA_MCLK",
+\t\t\t"VA DMIC5", "VA_MCLK",
+\t\t\t"VA DMIC0", "MIC BIAS3",
+\t\t\t"VA DMIC1", "MIC BIAS3",
+\t\t\t"VA DMIC2", "MIC BIAS1",
+\t\t\t"VA DMIC3", "MIC BIAS1",
+\t\t\t"VA DMIC4", "MIC BIAS4",
+\t\t\t"VA DMIC5", "MIC BIAS4",
+\t\t\t"IN1_HPHL", "HPHL_OUT",
+\t\t\t"IN2_HPHR", "HPHR_OUT",
+\t\t\t"IN3_AUX", "AUX_OUT",
+\t\t\t"TX SWR_ADC0", "ADC1_OUTPUT",
+\t\t\t"TX SWR_ADC1", "ADC2_OUTPUT",
+\t\t\t"TX SWR_ADC2", "ADC3_OUTPUT",
+\t\t\t"TX SWR_ADC3", "ADC4_OUTPUT",
+\t\t\t"TX SWR_DMIC0", "DMIC1_OUTPUT",
+\t\t\t"TX SWR_DMIC1", "DMIC2_OUTPUT",
+\t\t\t"TX SWR_DMIC2", "DMIC3_OUTPUT",
+\t\t\t"TX SWR_DMIC3", "DMIC4_OUTPUT",
+\t\t\t"TX SWR_DMIC4", "DMIC5_OUTPUT",
+\t\t\t"TX SWR_DMIC5", "DMIC6_OUTPUT",
+\t\t\t"TX SWR_DMIC6", "DMIC7_OUTPUT",
+\t\t\t"TX SWR_DMIC7", "DMIC8_OUTPUT",
+\t\t\t"RX_TX DEC0_INP", "TX DEC0 MUX",
+\t\t\t"RX_TX DEC1_INP", "TX DEC1 MUX",
+\t\t\t"RX_TX DEC2_INP", "TX DEC2 MUX",
+\t\t\t"RX_TX DEC3_INP", "TX DEC3 MUX",
+\t\t\t"VA DMIC0", "VA MIC BIAS3",
+\t\t\t"VA DMIC1", "VA MIC BIAS3",
+\t\t\t"VA DMIC2", "VA MIC BIAS1",
+\t\t\t"VA DMIC3", "VA MIC BIAS1",
+\t\t\t"VA DMIC4", "VA MIC BIAS4",
+\t\t\t"VA DMIC5", "VA MIC BIAS4";
+
+\t\tmm1-dai-link {
+\t\t\tlink-name = "MultiMedia1";
+
+\t\t\tcpu {
+\t\t\t\tsound-dai = <0x7d8 0>;
+\t\t\t};
+\t\t};
+
+\t\tmm2-dai-link {
+\t\t\tlink-name = "MultiMedia2";
+
+\t\t\tcpu {
+\t\t\t\tsound-dai = <0x7d8 1>;
+\t\t\t};
+\t\t};
+
+\t\tmm3-dai-link {
+\t\t\tlink-name = "MultiMedia3";
+
+\t\t\tcpu {
+\t\t\t\tsound-dai = <0x7d8 2>;
+\t\t\t};
+\t\t};
+
+\t\tspeaker-dai-link {
+\t\t\tlink-name = "Speaker Playback";
+
+\t\t\tcodec {
+\t\t\t\tsound-dai = <0x7d4 0 0x7d5 0>;
+\t\t\t};
+
+\t\t\tcpu {
+\t\t\t\tsound-dai = <0x7d6 20>;
+\t\t\t};
+
+\t\t\tplatform {
+\t\t\t\tsound-dai = <0x7d9>;
+\t\t\t};
+\t\t};
+
+\t\tva-dai-link {
+\t\t\tlink-name = "VA Capture";
+
+\t\t\tcodec {
+\t\t\t\tsound-dai = <0x7e0 0>;
+\t\t\t};
+
+\t\t\tcpu {
+\t\t\t\tsound-dai = <0x7d6 110>;
+\t\t\t};
+
+\t\t\tplatform {
+\t\t\t\tsound-dai = <0x7d9>;
+\t\t\t};
+\t\t};
+
+\t\twcd-playback-dai-link {
+\t\t\tlink-name = "WCD Playback";
+
+\t\t\tcodec {
+\t\t\t\tsound-dai = <0x7e7 0 0x7e2 0 0x7e1 0>;
+\t\t\t};
+
+\t\t\tcpu {
+\t\t\t\tsound-dai = <0x7d6 113>;
+\t\t\t};
+
+\t\t\tplatform {
+\t\t\t\tsound-dai = <0x7d9>;
+\t\t\t};
+\t\t};
+
+\t\twcd-capture-dai-link {
+\t\t\tlink-name = "WCD Capture";
+
+\t\t\tcodec {
+\t\t\t\tsound-dai = <0x7e7 1 0x7e5 0 0x7e4 0>;
+\t\t\t};
+
+\t\t\tcpu {
+\t\t\t\tsound-dai = <0x7d6 120>;
+\t\t\t};
+
+\t\t\tplatform {
+\t\t\t\tsound-dai = <0x7d9>;
+\t\t\t};
+\t\t};
+\t};
+
+"""
+    dts = insert_before_node(dts, "/soc", audio_root_nodes)
 
     # 11b. Mainline Adreno 660 GPU (phandle 0x71), GMU (0x7b0), and Adreno SMMU (0xea).
     #      Preserves stock pil_gpu_mem phandle <0x296> (0x8e71a000) and msm_gpu <0x71>.
@@ -1499,14 +3306,15 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
     # 12. Pre-disable dtbo_b[31] camera gpio-regulator@0..3 (their vin-supply points
     #     to downstream stock rpmh-regulator-bobc1 / rpmh-regulator-smpb12 which have
     #     no mainline driver, leaving 0..3.gpio-regulator permanently deferred), and
-    #     pre-disable stock dtbo_b[31] display_gpio_regulator@1 / display_panel_vddd
-    #     so our mainline panel regulators own GPIO 12 and GPIO 83 exclusively.
+    #     pre-disable stock dtbo_b[31] display_gpio_regulator@1 / display_panel_vddd /
+    #     touch_avddsource_vreg so our mainline regulators own GPIO 12, 83, and 132.
     gpio_reg_stubs = "".join(
         f'\n\t\tgpio-regulator@{idx} {{\n\t\t\tstatus = "disabled";\n\t\t}};\n'
         for idx in range(4)
     ) + (
         '\n\t\tdisplay_gpio_regulator@1 {\n\t\t\tstatus = "disabled";\n\t\t};\n'
         '\n\t\tdisplay_panel_vddd {\n\t\t\tstatus = "disabled";\n\t\t};\n'
+        '\n\t\ttouch_avddsource_vreg {\n\t\t\tstatus = "disabled";\n\t\t};\n'
         '\n\t\tqcom,dsi-display-primary {\n\t\t\tstatus = "disabled";\n\t\t};\n'
     )
     dts = replace_node_body(

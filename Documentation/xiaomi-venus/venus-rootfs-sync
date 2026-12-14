@@ -59,7 +59,9 @@ if [ -n "${SRC}" ] && [ -d "${SRC}" ]; then
 		venus-ufs-verify \
 		venus-rootfs-sync \
 		venus-remoteproc-init \
-		venus-adsp-usb-recover.sh; do
+		venus-adsp-usb-recover.sh \
+		venus-bt-init \
+		venus-wifi-init; do
 		install_if_present "${SRC}" "${sbin_helper}" "${ROOT}/usr/local/sbin" 0755
 	done
 	repo_root="$(cd "${SRC}/../.." 2>/dev/null && pwd || true)"
@@ -70,6 +72,20 @@ if [ -n "${SRC}" ] && [ -d "${SRC}" ]; then
 	if [ -n "${repo_root}" ] && [ -f "${repo_root}/Documentation/oneplus-lemonadep/gadget-setup.sh" ]; then
 		install -d -m 0755 "${ROOT}/usr/local/sbin"
 		install -m 0755 "${repo_root}/Documentation/oneplus-lemonadep/gadget-setup.sh" "${ROOT}/usr/local/sbin/gadget-setup.sh"
+	fi
+	if [ -d "${SRC}/ucm2/Qualcomm/sm8250/Xiaomi-Mi-11" ]; then
+		install -d -m 0755 \
+			"${ROOT}/usr/share/alsa/ucm2/Qualcomm/sm8250/Xiaomi-Mi-11" \
+			"${ROOT}/usr/share/alsa/ucm2/conf.d/sm8250"
+		for ucm_file in Xiaomi-Mi-11.conf HiFi.conf; do
+			install_if_present \
+				"${SRC}/ucm2/Qualcomm/sm8250/Xiaomi-Mi-11" \
+				"${ucm_file}" \
+				"${ROOT}/usr/share/alsa/ucm2/Qualcomm/sm8250/Xiaomi-Mi-11" \
+				0644
+		done
+		ln -sf "../../Qualcomm/sm8250/Xiaomi-Mi-11/Xiaomi-Mi-11.conf" \
+			"${ROOT}/usr/share/alsa/ucm2/conf.d/sm8250/Xiaomi Mi 11.conf"
 	fi
 fi
 
@@ -92,9 +108,11 @@ install -d -m 0755 \
 	"${ROOT}/var/lib/systemd/linger"
 
 cat > "${ROOT}/etc/modprobe.d/venus-remoteproc.conf" <<'EOF'
-# Prevent udev coldplug from auto-booting ADSP before USB gadget and SSH are up;
-# venus-remoteproc.service loads qcom_q6v5_pas and runs post-ADSP USB recovery (#67).
+# Prevent udev coldplug from auto-booting ADSP/MPSS before USB gadget, SSH,
+# tqftpserv, and rmtfs are up; venus-remoteproc.service loads remoteproc drivers
+# and runs post-ADSP USB recovery (#67, #72, #73).
 blacklist qcom_q6v5_pas
+blacklist qcom_q6v5_mss
 EOF
 chmod 0644 "${ROOT}/etc/modprobe.d/venus-remoteproc.conf"
 
@@ -226,25 +244,71 @@ cat > "${ROOT}/usr/local/sbin/venus-early-setup" <<'EOF'
 set -eu
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
-mkdir -p /run/pstore /run/dbus /run/sshd /run/user/1000 /var/lib/tqftpserv \
-	/mnt/modem /lib/firmware/qcom/sm8350
-chmod 0755 /run/sshd
+mkdir -p /run/pstore /run/dbus /run/sshd /run/user/1000 /run/rmtfs /var/lib/tqftpserv \
+	/mnt/modem /mnt/bluetooth \
+	/lib/firmware/qcom/sm8350 /lib/firmware/qca /lib/firmware/ath11k/WCN6855/hw1.1
+chmod 0755 /run/sshd /lib/firmware /lib/firmware/qcom /lib/firmware/qcom/sm8350 \
+	/lib/firmware/qca /lib/firmware/ath11k /lib/firmware/ath11k/WCN6855 \
+	/lib/firmware/ath11k/WCN6855/hw1.1
 if id -u user >/dev/null 2>&1; then
 	chown 1000:1000 /run/user/1000
 fi
 
-# Stage ADSP firmware + PD-mapper JSON maps from read-only modem_b if absent.
-if [ ! -s /lib/firmware/qcom/sm8350/adsp.mdt ] && [ -b /dev/disk/by-partlabel/modem_b ]; then
+# Stage ADSP, SLPI, MPSS, IPA, and WCN6855 WLAN firmware + PD-mapper JSON maps from read-only modem_b if absent.
+if { [ ! -s /lib/firmware/qcom/sm8350/adsp.mdt ] || \
+     [ ! -s /lib/firmware/qcom/sm8350/slpi.mdt ] || \
+     [ ! -s /lib/firmware/qcom/sm8350/ipa_fws.mdt ] || \
+     [ ! -s /lib/firmware/qcom/sm8350/modem.mdt ] || \
+     [ ! -s /lib/firmware/ath11k/WCN6855/hw1.1/amss.bin ]; } && \
+   [ -b /dev/disk/by-partlabel/modem_b ]; then
 	if mount -o ro /dev/disk/by-partlabel/modem_b /mnt/modem >/dev/null 2>&1; then
 		if [ -d /mnt/modem/image ]; then
-			for pat in "adsp.*" "adspr.jsn" "adspua.jsn"; do
-				cp /mnt/modem/image/${pat} /lib/firmware/qcom/sm8350/ 2>/dev/null || true
+			if [ ! -s /lib/firmware/qcom/sm8350/adsp.mdt ] || \
+			   [ ! -s /lib/firmware/qcom/sm8350/slpi.mdt ] || \
+			   [ ! -s /lib/firmware/qcom/sm8350/ipa_fws.mdt ] || \
+			   [ ! -s /lib/firmware/qcom/sm8350/modem.mdt ]; then
+				for pat in "adsp.*" "adspr.jsn" "adspua.jsn" \
+					   "slpi.*" "slpir.jsn" "slpius.jsn" \
+					   "ipa_fws.*" \
+					   "modem.*" "modemr.jsn" "modemuw.jsn"; do
+					cp /mnt/modem/image/${pat} /lib/firmware/qcom/sm8350/ 2>/dev/null || true
+				done
+				chmod 0644 /lib/firmware/qcom/sm8350/* 2>/dev/null || true
+			fi
+			for pair in \
+				"/mnt/modem/image/amss.bin:/lib/firmware/ath11k/WCN6855/hw1.1/amss.bin" \
+				"/mnt/modem/image/m3.bin:/lib/firmware/ath11k/WCN6855/hw1.1/m3.bin" \
+				"/mnt/modem/image/bd_k2.elf:/lib/firmware/ath11k/WCN6855/hw1.1/board.bin" \
+				"/mnt/modem/image/regdb.bin:/lib/firmware/ath11k/WCN6855/hw1.1/regdb.bin"; do
+				src="${pair%%:*}"
+				dst="${pair#*:}"
+				if [ -r "${src}" ] && [ ! -s "${dst}" ]; then
+					cp "${src}" "${dst}" && chmod 0644 "${dst}" || true
+				fi
 			done
-			chmod 0644 /lib/firmware/qcom/sm8350/* 2>/dev/null || true
 		fi
 		umount /mnt/modem >/dev/null 2>&1 || true
 	fi
 fi
+
+# Stage WCN6855 Bluetooth firmware from read-only bluetooth_b if absent.
+if [ ! -s /lib/firmware/qca/hpbtfw10.tlv ] && [ -b /dev/disk/by-partlabel/bluetooth_b ]; then
+	if mount -o ro /dev/disk/by-partlabel/bluetooth_b /mnt/bluetooth >/dev/null 2>&1; then
+		if [ -d /mnt/bluetooth/image ]; then
+			cp /mnt/bluetooth/image/hpbtfw* /mnt/bluetooth/image/hpnv* /lib/firmware/qca/ 2>/dev/null || true
+			chmod 0644 /lib/firmware/qca/hpbtfw* /lib/firmware/qca/hpnv* 2>/dev/null || true
+		fi
+		umount /mnt/bluetooth >/dev/null 2>&1 || true
+	fi
+fi
+# Stage read-only RAM copies of modemst1/2/fsg/fsc for rmtfs (never write UFS calibration).
+for pair in "modemst1:modem_fs1" "modemst2:modem_fs2" "fsg:modem_fsg" "fsc:modem_fsc"; do
+	src="/dev/disk/by-partlabel/${pair%%:*}"
+	dst="/run/rmtfs/${pair#*:}"
+	if [ -b "${src}" ] && [ ! -s "${dst}" ]; then
+		cp "${src}" "${dst}" && chmod 0400 "${dst}" || true
+	fi
+done
 
 if [ ! -s /etc/machine-id ] && command -v dbus-uuidgen >/dev/null 2>&1; then
 	dbus-uuidgen > /etc/machine-id 2>/dev/null || true
@@ -350,6 +414,7 @@ if [ -d "${ROOT}/etc/systemd/system" ]; then
 		"${ROOT}/etc/systemd/system/graphical.target.wants" \
 		"${ROOT}/etc/systemd/system/sysinit.target.wants" \
 		"${ROOT}/etc/systemd/system/ssh.service.d" \
+		"${ROOT}/etc/systemd/system/rmtfs.service.d" \
 		"${ROOT}/etc/systemd/system/deck.service.d"
 
 	ln -sf /dev/null "${ROOT}/etc/systemd/system/systemd-firstboot.service"
@@ -419,11 +484,23 @@ EOF
 	ln -sf ../venus-boot-ok.service \
 		"${ROOT}/etc/systemd/system/multi-user.target.wants/venus-boot-ok.service"
 
+	cat > "${ROOT}/etc/systemd/system/rmtfs.service.d/10-venus-ram-ro.conf" <<'EOF'
+[Unit]
+After=venus-early-setup.service
+ConditionPathExists=/dev/qcom_rmtfs_mem1
+
+[Service]
+ExecStart=
+ExecStart=/usr/bin/rmtfs -r -o /run/rmtfs
+EOF
+	chmod 0644 "${ROOT}/etc/systemd/system/rmtfs.service.d/10-venus-ram-ro.conf"
+
 	cat > "${ROOT}/etc/systemd/system/venus-remoteproc.service" <<'EOF'
 [Unit]
-Description=Xiaomi Mi 11 (venus) Qualcomm ADSP, PMIC GLINK, UCSI, and post-ADSP USB recovery
-After=venus-early-setup.service ssh.service
-Before=venus-boot-ok.service
+Description=Xiaomi Mi 11 (venus) Qualcomm ADSP/SLPI/MPSS, IPA, PMIC GLINK, battmgr, UCSI, and post-ADSP USB recovery
+After=venus-early-setup.service ssh.service tqftpserv.service rmtfs.service
+Wants=tqftpserv.service rmtfs.service
+Before=venus-boot-ok.service upower.service
 ConditionPathExists=/usr/local/sbin/venus-remoteproc-init
 
 [Service]
@@ -437,6 +514,44 @@ EOF
 	chmod 0644 "${ROOT}/etc/systemd/system/venus-remoteproc.service"
 	ln -sf ../venus-remoteproc.service \
 		"${ROOT}/etc/systemd/system/multi-user.target.wants/venus-remoteproc.service"
+
+	cat > "${ROOT}/etc/systemd/system/venus-wifi-init.service" <<'EOF'
+[Unit]
+Description=Xiaomi Mi 11 (venus) WCN6855 WLAN initialization
+After=venus-early-setup.service systemd-modules-load.service
+Before=NetworkManager.service
+ConditionPathExists=/usr/local/sbin/venus-wifi-init
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/venus-wifi-init
+
+[Install]
+WantedBy=multi-user.target
+EOF
+	chmod 0644 "${ROOT}/etc/systemd/system/venus-wifi-init.service"
+	ln -sf ../venus-wifi-init.service \
+		"${ROOT}/etc/systemd/system/multi-user.target.wants/venus-wifi-init.service"
+
+	cat > "${ROOT}/etc/systemd/system/venus-bt-init.service" <<'EOF'
+[Unit]
+Description=Xiaomi Mi 11 (venus) WCN6855 Bluetooth initialization
+After=venus-early-setup.service systemd-modules-load.service bluetooth.service
+Wants=bluetooth.service
+ConditionPathExists=/usr/local/sbin/venus-bt-init
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/venus-bt-init
+
+[Install]
+WantedBy=multi-user.target
+EOF
+	chmod 0644 "${ROOT}/etc/systemd/system/venus-bt-init.service"
+	ln -sf ../venus-bt-init.service \
+		"${ROOT}/etc/systemd/system/multi-user.target.wants/venus-bt-init.service"
 
 	cat > "${ROOT}/etc/systemd/system/deck.service.d/10-venus-deps.conf" <<'EOF'
 [Unit]
