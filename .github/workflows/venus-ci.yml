@@ -63,7 +63,6 @@ jobs:
             libelf-dev \
             dwarves \
             device-tree-compiler \
-            mkbootimg \
             cpio \
             lz4 \
             gzip \
@@ -95,6 +94,17 @@ jobs:
           "${RUNNER_TEMP}/dtschema-venv/bin/pip" install --no-cache-dir --upgrade pip
           "${RUNNER_TEMP}/dtschema-venv/bin/pip" install --no-cache-dir "dtschema>=2024.4" yamllint
 
+      - name: Install AOSP mkbootimg/unpack_bootimg (workaround Ubuntu 24.04 missing gki module)
+        run: |
+          mkdir -p "${RUNNER_TEMP}/mkbootimg-bin"
+          git -C "${RUNNER_TEMP}/mkbootimg-bin" init -q
+          git -C "${RUNNER_TEMP}/mkbootimg-bin" remote add origin https://android.googlesource.com/platform/system/tools/mkbootimg
+          git -C "${RUNNER_TEMP}/mkbootimg-bin" fetch --depth=1 origin d2bb0af5ba6d3198a3e99529c97eda1be0b5a093
+          git -C "${RUNNER_TEMP}/mkbootimg-bin" checkout -q FETCH_HEAD
+          cp "${RUNNER_TEMP}/mkbootimg-bin/mkbootimg.py" "${RUNNER_TEMP}/mkbootimg-bin/mkbootimg"
+          cp "${RUNNER_TEMP}/mkbootimg-bin/unpack_bootimg.py" "${RUNNER_TEMP}/mkbootimg-bin/unpack_bootimg"
+          chmod +x "${RUNNER_TEMP}/mkbootimg-bin/mkbootimg" "${RUNNER_TEMP}/mkbootimg-bin/unpack_bootimg"
+
       - name: Configure pinned toolchain and ccache in PATH
         run: |
           mkdir -p "${RUNNER_TEMP}/ccache-bin"
@@ -104,6 +114,7 @@ jobs:
           echo "${RUNNER_TEMP}/ccache-bin" >> "${GITHUB_PATH}"
           echo "/usr/lib/llvm-${LLVM_VERSION}/bin" >> "${GITHUB_PATH}"
           echo "${RUNNER_TEMP}/dtschema-venv/bin" >> "${GITHUB_PATH}"
+          echo "${RUNNER_TEMP}/mkbootimg-bin" >> "${GITHUB_PATH}"
 
       - name: Verify pinned LLVM-${{ env.LLVM_VERSION }} and dtschema versions
         run: |
@@ -113,6 +124,8 @@ jobs:
           llvm-objcopy --version
           dt-doc-validate --version
           dtc --version
+          mkbootimg --help >/dev/null
+          unpack_bootimg --help >/dev/null
 
       - name: Restore ccache
         uses: actions/cache@v4
