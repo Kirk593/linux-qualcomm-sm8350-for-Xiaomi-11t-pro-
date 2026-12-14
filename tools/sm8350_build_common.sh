@@ -759,6 +759,17 @@ sm8350_verify_images() {
 			}
 		fi
 	fi
+
+	if [ "${REQUIRE_EFFECTIVE_ROOT:-0}" -eq 1 ]; then
+		local gate_args=(--boot "${boot_img}")
+		if [ "${BOOT_HEADER_VERSION}" -ge 3 ]; then
+			gate_args+=(--vendor-boot "${vendor_boot_img}")
+		fi
+		python3 "${REPO_ROOT}/tools/lemonadep_cmdline_gate.py" "${gate_args[@]}" || {
+			echo "ERROR: effective cmdline gate failed for packaged images" >&2
+			exit 1
+		}
+	fi
 }
 
 sm8350_pack_android_images() {

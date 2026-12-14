@@ -28,7 +28,8 @@ DEFAULT_BOOTARGS = (
     "loglevel=7 printk.time=1 "
     "clk_ignore_unused pd_ignore_unused nokaslr "
     "qcom_scm.download_mode=0 ramoops.ecc=16 panic_on_no_udc=1 "
-    "oops=panic panic=5 lemonadep_watchdog=600"
+    "oops=panic panic=5 lemonadep_watchdog=600 "
+    "root=PARTLABEL=linux rootfstype=ext4 rw rootwait"
 )
 
 
@@ -3633,7 +3634,23 @@ def main() -> None:
     ap.add_argument("--bootargs", default=DEFAULT_BOOTARGS, help="kernel bootargs")
     ap.add_argument("--out-dtb", required=True, help="output compiled hybrid DTB")
     ap.add_argument("--out-dts", help="optional output hybrid DTS")
+    ap.add_argument(
+        "--allow-no-root",
+        action="store_true",
+        help="allow --bootargs lacking root=PARTLABEL=linux rootfstype=ext4 rootwait",
+    )
     args = ap.parse_args()
+
+    if not args.allow_no_root:
+        from lemonadep_cmdline_gate import check_effective_cmdline
+
+        errors = check_effective_cmdline("", args.bootargs)
+        if errors:
+            ap.error(
+                "bootargs failed effective-cmdline check ("
+                + "; ".join(errors)
+                + "); pass --allow-no-root to override"
+            )
 
     stock_dtb0 = extract_dtb0_from_vendor_boot_v3(args.stock_vendor_boot)
     hybrid_dts = build_hybrid_dts(stock_dtb0, args.bootargs)

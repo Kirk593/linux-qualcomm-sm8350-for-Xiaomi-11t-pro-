@@ -27,6 +27,10 @@ VENDOR_BOOT_MAGIC = b"VNDRBOOT"
 BOOT_V3 = struct.Struct("<8s9I1536s")
 VENDOR_BOOT_V3 = struct.Struct("<8s5I2048sI16sIIQ")
 CHUNK_SIZE = 1024 * 1024
+FDT_MAGIC = 0xD00DFEED
+REQUIRED_ROOT = "root=PARTLABEL=linux"
+REQUIRED_FSTYPE = "rootfstype=ext4"
+REQUIRED_WAIT = "rootwait"
 
 
 def active_slot() -> str:
@@ -82,7 +86,7 @@ def fetch_to_file(src: str, dst: str) -> str:
     return sha256_file(dst)
 
 
-def validate_boot_v3(path: str, require_panic: bool) -> None:
+def validate_boot_v3(path: str, require_panic: bool) -> str:
     raw = open(path, "rb").read(4096)
     fields = BOOT_V3.unpack_from(raw, 0)
     magic, ksz, rsz, os_ver, hdr_sz = fields[0:5]
@@ -97,17 +101,85 @@ def validate_boot_v3(path: str, require_panic: bool) -> None:
     cmdline = cmdline_b.split(b"\x00", 1)[0].decode("utf-8", errors="replace")
     if require_panic and "panic=" not in cmdline:
         raise ValueError(f"{path}: cmdline missing panic= fastboot safety")
+    return cmdline
 
 
-def validate_vendor_boot_v3(path: str) -> None:
-    raw = open(path, "rb").read(4096)
-    fields = VENDOR_BOOT_V3.unpack_from(raw, 0)
-    if fields[0] != VENDOR_BOOT_MAGIC:
-        raise ValueError(f"{path}: bad VNDRBOOT magic")
-    if fields[1] != 3:
-        raise ValueError(f"{path}: expected vendor_boot header_version 3, got {fields[1]}")
-    if fields[10] == 0:
-        raise ValueError(f"{path}: empty dtb_size")
+def read_fdt_chosen_bootargs(blob: bytes) -> str:
+    if len(blob) < 40:
+        raise ValueError(f"DTB blob too small ({len(blob)} B)")
+    magic, totalsize, off_dt_struct, off_dt_strings = struct.unpack_from(">4I", blob, 0)
+    if magic != FDT_MAGIC or totalsize > len(blob):
+        raise ValueError("Invalid DTB header")
+    pos = off_dt_struct
+    depth = 0
+    in_chosen = False
+    while pos + 4 <= totalsize:
+        (token,) = struct.unpack_from(">I", blob, pos)
+        pos += 4
+        if token == 1:
+            end = blob.index(b"\x00", pos, totalsize)
+            name = blob[pos:end].decode("utf-8", errors="replace")
+            pos = ((end + 1 + 3) // 4) * 4
+            if depth == 1 and name == "chosen":
+                in_chosen = True
+            depth += 1
+        elif token == 2:
+            depth -= 1
+            if depth == 1 and in_chosen:
+                in_chosen = False
+        elif token == 3:
+            prop_len, nameoff = struct.unpack_from(">2I", blob, pos)
+            pos += 8
+            val = blob[pos:pos + prop_len]
+            pos = ((pos + prop_len + 3) // 4) * 4
+            if in_chosen and depth == 2:
+                nend = blob.index(b"\x00", off_dt_strings + nameoff, totalsize)
+                if blob[off_dt_strings + nameoff:nend] == b"bootargs":
+                    return val.rstrip(b"\x00").decode("utf-8", errors="replace")
+        elif token == 4:
+            continue
+        elif token == 9:
+            break
+        else:
+            raise ValueError(f"Unknown FDT token {token:#x}")
+    return ""
+
+
+def validate_vendor_boot_v3(path: str) -> str:
+    with open(path, "rb") as f:
+        raw = f.read(4096)
+        fields = VENDOR_BOOT_V3.unpack_from(raw, 0)
+        if fields[0] != VENDOR_BOOT_MAGIC:
+            raise ValueError(f"{path}: bad VNDRBOOT magic")
+        if fields[1] != 3:
+            raise ValueError(f"{path}: expected vendor_boot header_version 3, got {fields[1]}")
+        page_size = fields[2]
+        vramdisk_size = fields[5]
+        header_size = fields[9]
+        dtb_size = fields[10]
+        if page_size == 0 or dtb_size == 0:
+            raise ValueError(f"{path}: invalid page_size or empty dtb_size")
+        dtb_off = (((header_size + page_size - 1) // page_size) + ((vramdisk_size + page_size - 1) // page_size)) * page_size
+        f.seek(dtb_off)
+        dtb_bytes = f.read(dtb_size)
+        if len(dtb_bytes) != dtb_size:
+            raise ValueError(f"{path}: truncated DTB region")
+    return read_fdt_chosen_bootargs(dtb_bytes)
+
+
+def validate_effective_root(boot_cmdline: str, dtb_bootargs: str) -> None:
+    tokens = dtb_bootargs.split() + boot_cmdline.split()
+    root_tokens = [t for t in tokens if t.startswith("root=")]
+    fstype_tokens = [t for t in tokens if t.startswith("rootfstype=")]
+    errors: list[str] = []
+    if not root_tokens or root_tokens[-1] != REQUIRED_ROOT:
+        errors.append(f"expected effective {REQUIRED_ROOT}, got {root_tokens[-1] if root_tokens else 'none'}")
+    if not fstype_tokens or fstype_tokens[-1] != REQUIRED_FSTYPE:
+        errors.append(f"expected effective {REQUIRED_FSTYPE}, got {fstype_tokens[-1] if fstype_tokens else 'none'}")
+    if REQUIRED_WAIT not in tokens:
+        errors.append(f"missing {REQUIRED_WAIT}")
+    if errors:
+        raise ValueError("effective cmdline missing rootfs args: " + "; ".join(errors))
 
 
 def flash_and_verify(img_path: str, blk_dev: str, expected_sha: str) -> None:
@@ -138,6 +210,7 @@ def main() -> int:
     ap.add_argument("--slot", choices=["a", "b"], default=active_slot(), help="Target slot (default: active slot)")
     ap.add_argument("--backup-dir", default="/var/backups/lemonadep-ota", help="Backup directory for prior slot images")
     ap.add_argument("--allow-no-panic", action="store_true", help="Allow boot.img without panic= cmdline")
+    ap.add_argument("--allow-no-root", action="store_true", help="Allow effective cmdline without root=PARTLABEL=linux")
     ap.add_argument("--dry-run", action="store_true", help="Validate and stage without writing to UFS")
     ap.add_argument("--reboot", action="store_true", help="Reboot cleanly after verified write")
     args = ap.parse_args()
@@ -159,7 +232,7 @@ def main() -> int:
         boot_sha = fetch_to_file(args.boot, boot_img)
         if "boot.img" in sums and sums["boot.img"] != boot_sha:
             raise RuntimeError(f"boot.img SHA-256 mismatch: {boot_sha} != {sums['boot.img']}")
-        validate_boot_v3(boot_img, require_panic=not args.allow_no_panic)
+        boot_cmdline = validate_boot_v3(boot_img, require_panic=not args.allow_no_panic)
         print(f"Verified boot.img ({os.path.getsize(boot_img)} B) sha256={boot_sha}")
 
         vboot_img = None
@@ -169,8 +242,13 @@ def main() -> int:
             vboot_sha = fetch_to_file(args.vendor_boot, vboot_img)
             if "vendor_boot.img" in sums and sums["vendor_boot.img"] != vboot_sha:
                 raise RuntimeError(f"vendor_boot.img SHA-256 mismatch: {vboot_sha} != {sums['vendor_boot.img']}")
-            validate_vendor_boot_v3(vboot_img)
+            dtb_bootargs = validate_vendor_boot_v3(vboot_img)
             print(f"Verified vendor_boot.img ({os.path.getsize(vboot_img)} B) sha256={vboot_sha}")
+        else:
+            dtb_bootargs = validate_vendor_boot_v3(find_part_dev(f"vendor_boot_{args.slot}"))
+
+        if not args.allow_no_root:
+            validate_effective_root(boot_cmdline, dtb_bootargs)
 
         if args.dry_run:
             print(f"DRY-RUN OK: would write {boot_dev}" + (f" and {vboot_dev}" if vboot_dev else ""))
