@@ -38,7 +38,8 @@ def align_up(size: int, page_size: int) -> int:
 
 
 def extract_dtb0_from_vendor_boot_v3(vboot_path: str) -> bytes:
-    raw = open(vboot_path, "rb").read()
+    with open(vboot_path, "rb") as f:
+        raw = f.read()
     fields = HEADER_V3_STRUCT.unpack_from(raw, 0)
     if fields[0] != VENDOR_BOOT_MAGIC:
         raise ValueError(f"{vboot_path}: bad VNDRBOOT magic")
@@ -143,7 +144,8 @@ def del_prop(block: str, prop: str) -> str:
 def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
     with tempfile.TemporaryDirectory() as td:
         in_dtb = os.path.join(td, "stock0.dtb")
-        open(in_dtb, "wb").write(stock_dtb0)
+        with open(in_dtb, "wb") as f:
+            f.write(stock_dtb0)
         dts = subprocess.check_output(
             ["dtc", "-I", "dtb", "-O", "dts", in_dtb],
             stderr=subprocess.DEVNULL,
@@ -3657,7 +3659,8 @@ def main() -> None:
 
     with tempfile.TemporaryDirectory() as td:
         dts_path = args.out_dts or os.path.join(td, "hybrid.dts")
-        open(dts_path, "w").write(hybrid_dts)
+        with open(dts_path, "w") as f:
+            f.write(hybrid_dts)
         subprocess.check_call(
             ["dtc", "-q", "-I", "dts", "-O", "dtb", "-o", args.out_dtb, dts_path]
         )
