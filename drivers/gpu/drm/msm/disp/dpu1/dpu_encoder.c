@@ -1522,6 +1522,30 @@ void dpu_encoder_assign_crtc(struct drm_encoder *drm_enc, struct drm_crtc *crtc)
 }
 
 /**
+ * dpu_encoder_is_assigned_to_crtc - Check if encoder is assigned to crtc
+ * @drm_enc:	encoder pointer
+ * @crtc:	crtc pointer
+ */
+bool dpu_encoder_is_assigned_to_crtc(struct drm_encoder *drm_enc,
+				     struct drm_crtc *crtc)
+{
+	struct dpu_encoder_virt *dpu_enc;
+	unsigned long lock_flags;
+	bool assigned;
+
+	if (!drm_enc || !crtc)
+		return false;
+
+	dpu_enc = to_dpu_encoder_virt(drm_enc);
+
+	spin_lock_irqsave(&dpu_enc->enc_spinlock, lock_flags);
+	assigned = (dpu_enc->crtc == crtc);
+	spin_unlock_irqrestore(&dpu_enc->enc_spinlock, lock_flags);
+
+	return assigned;
+}
+
+/**
  * dpu_encoder_toggle_vblank_for_crtc - Toggles vblank interrupts on or off if
  *	the encoder is assigned to the given crtc
  * @drm_enc:	encoder pointer
@@ -1532,17 +1556,12 @@ void dpu_encoder_toggle_vblank_for_crtc(struct drm_encoder *drm_enc,
 					struct drm_crtc *crtc, bool enable)
 {
 	struct dpu_encoder_virt *dpu_enc = to_dpu_encoder_virt(drm_enc);
-	unsigned long lock_flags;
 	int i;
 
 	trace_dpu_enc_vblank_cb(DRMID(drm_enc), enable);
 
-	spin_lock_irqsave(&dpu_enc->enc_spinlock, lock_flags);
-	if (dpu_enc->crtc != crtc) {
-		spin_unlock_irqrestore(&dpu_enc->enc_spinlock, lock_flags);
+	if (!dpu_encoder_is_assigned_to_crtc(drm_enc, crtc))
 		return;
-	}
-	spin_unlock_irqrestore(&dpu_enc->enc_spinlock, lock_flags);
 
 	for (i = 0; i < dpu_enc->num_phys_encs; i++) {
 		struct dpu_encoder_phys *phys = dpu_enc->phys_encs[i];

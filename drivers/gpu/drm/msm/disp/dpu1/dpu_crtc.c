@@ -28,6 +28,7 @@
 #include "dpu_hw_ctl.h"
 #include "dpu_hw_dspp.h"
 #include "dpu_crtc.h"
+#include "dpu_crtc_vblank_helper.h"
 #include "dpu_plane.h"
 #include "dpu_encoder.h"
 #include "dpu_vbif.h"
@@ -54,12 +55,50 @@ static struct dpu_kms *_dpu_crtc_get_kms(struct drm_crtc *crtc)
 static struct drm_encoder *get_encoder_from_crtc(struct drm_crtc *crtc)
 {
 	struct drm_device *dev = crtc->dev;
+	struct drm_encoder *encoder, *best = NULL;
+
+	/*
+	 * vblank/scanout callbacks run without modeset locks and can race with
+	 * drm_atomic_helper_update_legacy_modeset_state(), which transiently
+	 * clears encoder->crtc. Use the spinlock-protected DPU encoder->crtc
+	 * assignment maintained across dpu_crtc_enable()/dpu_crtc_disable().
+	 */
+	drm_for_each_encoder(encoder, dev) {
+		if (!dpu_encoder_is_assigned_to_crtc(encoder, crtc))
+			continue;
+
+		best = dpu_crtc_prefer_encoder(
+			best,
+			best && best->encoder_type == DRM_MODE_ENCODER_VIRTUAL,
+			encoder,
+			encoder->encoder_type == DRM_MODE_ENCODER_VIRTUAL);
+		if (best && best->encoder_type != DRM_MODE_ENCODER_VIRTUAL)
+			return best;
+	}
+
+	return best;
+}
+
+static struct drm_encoder *dpu_crtc_get_vblank_encoder(struct drm_crtc *crtc)
+{
+	struct dpu_crtc *dpu_crtc = to_dpu_crtc(crtc);
 	struct drm_encoder *encoder;
+	bool enabled_before, enabled_after;
 
-	drm_for_each_encoder(encoder, dev)
-		if (encoder->crtc == crtc)
-			return encoder;
+	enabled_before = READ_ONCE(dpu_crtc->enabled);
+	smp_rmb();
+	encoder = get_encoder_from_crtc(crtc);
+	if (encoder)
+		return encoder;
 
+	smp_rmb();
+	enabled_after = READ_ONCE(dpu_crtc->enabled);
+	if (dpu_crtc_classify_missing_encoder(enabled_before, enabled_after) ==
+	    DPU_CRTC_ENC_NONE_ERROR)
+		DRM_ERROR("no encoder found for crtc %d\n", crtc->index);
+	else
+		DRM_DEBUG_VBL("no encoder found for disabled crtc %d\n",
+			      crtc->index);
 	return NULL;
 }
 
@@ -187,11 +226,10 @@ cleanup:
 
 static u32 dpu_crtc_get_vblank_counter(struct drm_crtc *crtc)
 {
-	struct drm_encoder *encoder = get_encoder_from_crtc(crtc);
-	if (!encoder) {
-		DRM_ERROR("no encoder found for crtc %d\n", crtc->index);
+	struct drm_encoder *encoder = dpu_crtc_get_vblank_encoder(crtc);
+
+	if (!encoder)
 		return 0;
-	}
 
 	return dpu_encoder_get_vsync_count(encoder);
 }
@@ -273,15 +311,12 @@ static bool dpu_crtc_get_scanout_position(struct drm_crtc *crtc,
 					   ktime_t *stime, ktime_t *etime,
 					   const struct drm_display_mode *mode)
 {
-	unsigned int pipe = crtc->index;
 	struct drm_encoder *encoder;
 	int line, vsw, vbp, vactive_start, vactive_end, vfp_end;
 
-	encoder = get_encoder_from_crtc(crtc);
-	if (!encoder) {
-		DRM_ERROR("no encoder found for crtc %d\n", pipe);
+	encoder = dpu_crtc_get_vblank_encoder(crtc);
+	if (!encoder)
 		return false;
-	}
 
 	vsw = mode->crtc_vsync_end - mode->crtc_vsync_start;
 	vbp = mode->crtc_vtotal - mode->crtc_vsync_end;
@@ -1205,6 +1240,8 @@ static void dpu_crtc_disable(struct drm_crtc *crtc,
 	 * it won't trigger a warn while assigning crtc.
 	 */
 	if (old_crtc_state->self_refresh_active) {
+		WRITE_ONCE(dpu_crtc->enabled, false);
+		smp_wmb();
 		drm_for_each_encoder_mask(encoder, crtc->dev,
 					old_crtc_state->encoder_mask) {
 			dpu_encoder_assign_crtc(encoder, NULL);
@@ -1214,6 +1251,11 @@ static void dpu_crtc_disable(struct drm_crtc *crtc,
 
 	/* Disable/save vblank irq handling */
 	drm_crtc_vblank_off(crtc);
+
+	if (!crtc->state->self_refresh_active) {
+		WRITE_ONCE(dpu_crtc->enabled, false);
+		smp_wmb();
+	}
 
 	drm_for_each_encoder_mask(encoder, crtc->dev,
 				  old_crtc_state->encoder_mask) {
@@ -1240,7 +1282,7 @@ static void dpu_crtc_disable(struct drm_crtc *crtc,
 				atomic_read(&dpu_crtc->frame_pending));
 
 	trace_dpu_crtc_disable(DRMID(crtc), false, dpu_crtc);
-	dpu_crtc->enabled = false;
+	WRITE_ONCE(dpu_crtc->enabled, false);
 
 	if (atomic_read(&dpu_crtc->frame_pending)) {
 		trace_dpu_crtc_disable_frame_pending(DRMID(crtc),
@@ -1292,13 +1334,15 @@ static void dpu_crtc_enable(struct drm_crtc *crtc,
 	if (request_bandwidth)
 		atomic_inc(&_dpu_crtc_get_kms(crtc)->bandwidth_ref);
 
-	trace_dpu_crtc_enable(DRMID(crtc), true, dpu_crtc);
-	dpu_crtc->enabled = true;
-
 	if (!old_crtc_state->self_refresh_active) {
 		drm_for_each_encoder_mask(encoder, crtc->dev, crtc->state->encoder_mask)
 			dpu_encoder_assign_crtc(encoder, crtc);
 	}
+
+	trace_dpu_crtc_enable(DRMID(crtc), true, dpu_crtc);
+	/* Publish encoder assignment before marking CRTC enabled for lockless readers */
+	smp_wmb();
+	WRITE_ONCE(dpu_crtc->enabled, true);
 
 	/* Enable/restore vblank irq handling */
 	drm_crtc_vblank_on(crtc);

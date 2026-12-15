@@ -41,6 +41,9 @@ struct msm_display_info {
 void dpu_encoder_assign_crtc(struct drm_encoder *encoder,
 			     struct drm_crtc *crtc);
 
+bool dpu_encoder_is_assigned_to_crtc(struct drm_encoder *encoder,
+				     struct drm_crtc *crtc);
+
 void dpu_encoder_toggle_vblank_for_crtc(struct drm_encoder *encoder,
 					struct drm_crtc *crtc, bool enable);
 
