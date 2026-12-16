@@ -603,3 +603,10 @@ Measured read-only on `OnePlus 9 Pro 5G` (`LE2123`, `lemonadep`, `mb016`), kerne
 - **Measured on:** `LE2123`, `lemonadep`, `mb016`, kernel `7.3.8-gb226179cb49c` (`b226179cb`), `2026-12-16`.
 - **QMI `WMS` / `VOICE` & UCM2 checks:** `qmicli -d qrtr://0 --wms-get-routes` returns `6` SMS routes; `--voice-get-config` returns `TTY mode: off`, `WCDMA: gsm-hr-amr, gsm-amr-wb`, `Voice Domain Preference: ps-preferred`. However, `OnePlus-9-Pro` UCM2 currently defines only `HiFi` (no `VoiceCall` verb or modem-voice DAI routing), and `ModemManager`/`ofono` are not installed.
 - **Measurement limit:** No SIM card is inserted in either slot, so cellular voice call setup, voice audio routing, and SMS send/receive remain untested (`#165` stays open).
+
+### Wi-Fi Hotspot / AP Mode Software-Side Verification (`#166`, `2026-12-16`)
+
+- **Measured on:** `LE2123`, `lemonadep`, `mb016`, kernel `7.3.8-gb226179cb49c` (`b226179cb`), `2026-12-16`.
+- **`nl80211` / virtual AP checks:** `iw phy phy0 info` advertises `AP`, `P2P-client`, `P2P-GO`, and concurrent `managed + AP` combinations (`<= 3` total, `<= 2` channels). Creating and deleting a concurrent `AP` vif (`iw phy phy0 interface add ap0 type __ap` -> `type AP`, `ifindex 7` -> `iw dev ap0 del`) succeeded without disrupting `wlp1s0` (`5580 MHz`, `-68 dBm`).
+- **Confirmed kernel & userspace gaps:** `omnipha_sm8350_defconfig` / running kernel disables `CONFIG_NF_NAT` and `CONFIG_NF_TABLES` (`net.ipv4.ip_forward = 0`), and `hostapd`, `dnsmasq`, `udhcpd`, `iptables`, and `nft` are not installed on the rootfs.
+- **Measurement limit:** Kernel NAT (`NF_NAT`/`NF_TABLES`), `hostapd`/`dnsmasq`, and an external Wi-Fi client device are unavailable on the bench, so AP association, DHCP, and tethered traffic remain untested (`#166` stays open).
