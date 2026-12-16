@@ -542,3 +542,9 @@ Measured read-only on `OnePlus 9 Pro 5G` (`LE2123`, `lemonadep`, `mb016`), kerne
 - **Measured on:** `LE2123`, `lemonadep`, `mb016`, kernel `7.3.8-gb226179cb49c` (`b226179cb`), `2026-12-16`.
 - **QMI LOC (`svc=16`, `node=0 port=108`):** `qmicli -d qrtr://0` `--loc-set-operation-mode=standalone`, `--loc-set-engine-lock=none`, `--loc-set-nmea-types=all` (`gga, rmc, gsv, gsa, vtg, pqxfi, pstis`), `--loc-get-predicted-orbits-data-source` (`xtra3Mgrbeji.bin`), and `--loc-get-predicted-orbits-data-validity` (`168 h` window) all succeeded; `AF_QIPCRTR` `REG_EVENTS`/`START`/`STOP` streamed `7` `POSITION_REPORT_IND` (`0x0024`) packets in `6.5 s` (`1 Hz`, `sessionStatus=2` `IN_PROGRESS` indoors).
 - **Measurement limit:** Unit is indoors on the bench without open sky access, so outdoor satellite lock, TTFF, and fix accuracy remain untested (`#154` stays open).
+
+### NFC Software-Side Verification (`#155`, `2026-12-16`)
+
+- **Measured on:** `LE2123`, `lemonadep`, `mb016`, kernel `7.3.8-gb226179cb49c` (`b226179cb`), `2026-12-16`.
+- **Genetlink & IRQ checks:** `nxp-nci_i2c 8-0028` (`nfc0`, `rfkill1` unblocked `soft=0 hard=0`) passed `NFC_CMD_GET_DEVICE` (`idx=0 name=nfc0 protos=0xfe`), `NFC_CMD_DEV_UP` (`0`), `NFC_CMD_START_POLL` (`IM=0xfe`, `0`), `NFC_CMD_STOP_POLL` (`0`), and `NFC_CMD_DEV_DOWN` (`0`), servicing `10` live `nxp-nci_i2c` IRQs (`irq 225`, `msmgpio 87`) with `0` driver errors.
+- **Measurement limit:** No physical NFC tag is present on the bench, so tag detection and NDEF/tag readback remain untested (`#155` stays open).
