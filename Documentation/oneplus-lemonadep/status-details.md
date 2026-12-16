@@ -597,3 +597,9 @@ Measured read-only on `OnePlus 9 Pro 5G` (`LE2123`, `lemonadep`, `mb016`), kerne
 - **Measured on:** `LE2123`, `lemonadep`, `mb016`, kernel `7.3.8-gb226179cb49c` (`b226179cb`), `2026-12-16`.
 - **`ssccli` & D-Bus checks:** `ssccli --sensor proximity --timeout 2` returns `Proximity sensor measurement: FAR`; with `/etc/udev/rules.d/81-lemonadep-iio-sensor-proxy.rules`, `net.hadess.SensorProxy` exposes `HasProximity = true`, `ProximityNear = false`, and `ClaimProximity` / `ReleaseProximity` succeed cleanly.
 - **Measurement limit:** No person is present on the bench to cover and uncover the proximity sensor, so `FAR`/`NEAR` transitions remain untested (`#164` stays open).
+
+### Voice Call & SMS Software-Side Verification (`#165`, `2026-12-16`)
+
+- **Measured on:** `LE2123`, `lemonadep`, `mb016`, kernel `7.3.8-gb226179cb49c` (`b226179cb`), `2026-12-16`.
+- **QMI `WMS` / `VOICE` & UCM2 checks:** `qmicli -d qrtr://0 --wms-get-routes` returns `6` SMS routes; `--voice-get-config` returns `TTY mode: off`, `WCDMA: gsm-hr-amr, gsm-amr-wb`, `Voice Domain Preference: ps-preferred`. However, `OnePlus-9-Pro` UCM2 currently defines only `HiFi` (no `VoiceCall` verb or modem-voice DAI routing), and `ModemManager`/`ofono` are not installed.
+- **Measurement limit:** No SIM card is inserted in either slot, so cellular voice call setup, voice audio routing, and SMS send/receive remain untested (`#165` stays open).
