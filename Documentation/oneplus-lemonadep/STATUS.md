@@ -13,23 +13,23 @@
 
 ✅ works · 🟡 partial · ⚪ not measured · 🔴 blocked
 
-Measured on `LE2123` (1 unit), kernel `7.3.8-g699c33af851f` (`2026-12-11`) through `7.3.8-ga19083cba18c` (commit `a19083cba`, `2026-12-16`). Results do not transfer to other units or models.
+Measured on `LE2123` (1 unit), kernel `7.3.8-g699c33af851f` (`2026-12-11`) through `7.3.8-g4a18492a8a8d` (commit `4a18492a8`, `2026-12-16`). Results do not transfer to other units or models.
 
 ## 🧱 Core
 
 | | Area | State | Open |
 |---|---|---|---|
-| ✅ | Boot, storage | Flashed `boot_b` + `vendor_boot_b`, effective-cmdline `root=` gate + `vbmeta_b` slot & mandatory `boot`/`vendor_boot` readback verify, UFS 6 LUNs (`7.3.8-ga19083cba18c`, `a19083cba`, `2026-12-16`) | `qbootctl` lacks cmdline `slot_suffix` (resolved via `vbmeta.device` PARTUUID) |
+| ✅ | Boot, storage | Flashed `boot_b` + `vendor_boot_b`, effective-cmdline `root=` gate + `vbmeta_b` slot & mandatory `boot`/`vendor_boot` readback verify, UFS 6 LUNs (`7.3.8-g4a18492a8a8d`, `4a18492a8`, `2026-12-16`) | `qbootctl` lacks cmdline `slot_suffix` (resolved via `vbmeta.device` PARTUUID) |
 | ✅ | Fastboot return | Automatic: panic (`8.1 s`), watchdog (`42.2 s`), broken boot (`15.1 s`, `699c33af851f`, `2026-12-11`) | Hardware watchdog not exposed (TZ-owned) |
 | 🟡 | Thermal, cpufreq | 35 zones (29 TSENS, `bq28z610-0`, 5 PMIC), 3 cpufreq policies (`7.3.8-g44b3aa6a1f37`, `44b3aa6a1`, `2026-12-13`); 6 s burn (`2026-12-11`) | Sustained load |
-| 🟡 | Stability | `4.5 h` uptime (`411b3e933`); `devices_deferred` empty, `0` failed units, taint `0`, `0` softlockup/hung-task warnings (`7.3.8-ga19083cba18c`, `a19083cba`, `2026-12-16`) | Long soak; [#37](https://github.com/omnipha/linux-qualcomm-sm8350/issues/37) SoC reset cause unknown |
+| 🟡 | Stability | `4.5 h` uptime (`411b3e933`); `devices_deferred` empty, `0` failed units, taint `0`, `0` softlockup/hung-task/WARNINGs (`7.3.8-g4a18492a8a8d`, `4a18492a8`, `2026-12-16`) | Long soak; [#37](https://github.com/omnipha/linux-qualcomm-sm8350/issues/37) SoC reset cause unknown |
 | ✅ | Persistent rootfs | Debian ext4 on `sda21`/`sda20`, `root=PARTLABEL=linux` cmdline verified, `deck`/`keel`/`rudder` (`7.3.8-g0f1db471d10a`, `0f1db471d`, `2026-12-14`) | |
 
 ## 🖥️ Display and input
 
 | | Area | State | Open |
 |---|---|---|---|
-| ✅ | Display | 1080×2412 @ 120 Hz, `msm` DRM/DPU/DSI/vblank, MIPI DCS (`rddisbv` `16..4095`), `deck` `grim` capture, `0` `no encoder found for crtc` (`7.3.8-ga19083cba18c`, `a19083cba`, `2026-12-16`) | Compositor capture and panel state; no camera on the panel |
+| ✅ | Display | 1080×2412 @ 120 Hz, `msm` DRM/DPU/DSI/vblank, MIPI DCS (`rddisbv` `16..4095`), `deck` `grim` capture (`a19083cba`); `0` `no encoder found for crtc`, `crtc-0/state` `0` `WARN_ON` (`7.3.8-g4a18492a8a8d`, `4a18492a8`, `2026-12-16`) | Compositor capture and panel state; no camera on the panel |
 | 🟡 | Touch | Synaptics TCM `s3908`: config parsed, `REPORT_TOUCH` enabled, `event2`; no `256` vs `132` B warning (`7.3.8-ga748c6836225`, `a748c6836`, `2026-12-13`) | Real finger tap untested |
 | ✅ | GPU | Adreno 660, `freedreno` GLES 3.2 (`115.4 FPS`), devfreq `315–840 MHz` (`2181d8cd1`, `2026-12-11`) | |
 | ✅ | Haptics | AW8697 `/dev/input/event5` (`2026-12-13`); `FF_RUMBLE` ioctl (`9fc283da1`, `2026-12-12`) | |
