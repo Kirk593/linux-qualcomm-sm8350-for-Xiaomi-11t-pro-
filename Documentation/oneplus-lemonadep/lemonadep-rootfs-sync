@@ -219,9 +219,12 @@ if [ -d /mnt/modem/image ] && [ ! -s /lib/firmware/qcom/sm8350/adsp.mdt ]; then
 	done
 	chmod 0644 /lib/firmware/qcom/sm8350/* 2>/dev/null || true
 fi
+if [ -d /mnt/modem/image/modem_pr ] && [ ! -e /lib/firmware/qcom/sm8350/modem_pr ]; then
+	ln -sfn /mnt/modem/image/modem_pr /lib/firmware/qcom/sm8350/modem_pr || true
+fi
 
-# Stage read-only RAM copies of modemst1/2/fsg/fsc for rmtfs (never write UFS calibration).
-for pair in "modemst1:modem_fs1" "modemst2:modem_fs2" "fsg:modem_fsg" "fsc:modem_fsc"; do
+# Stage read-only RAM copies of modemst1/2/fsg/fsc and oplus NV partitions for rmtfs (never write UFS calibration).
+for pair in "modemst1:modem_fs1" "modemst2:modem_fs2" "fsg:modem_fsg" "fsc:modem_fsc" "oplusstanvbk_b:oem_stanvbk" "oplusdycnvbk:oem_dycnvbk"; do
 	src="/dev/disk/by-partlabel/${pair%%:*}"
 	dst="/run/rmtfs/${pair#*:}"
 	if [ -b "${src}" ] && [ ! -s "${dst}" ]; then
