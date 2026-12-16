@@ -44,7 +44,7 @@ Measured on `LE2123` (1 unit), kernel `7.3.8-g699c33af851f` (`2026-12-11`) throu
 | ✅ | Bluetooth | `hci0` `UP RUNNING`, BT `5.2`, `wcnhpbtfw10.tlv`/`wcnhpnv10.bin` (`BTFM.HSP.1.0.0-00978-QCAHSPROMZ-2`), `19` A2DP endpoints, `61`-device scan (`7.3.8-g48437573b218`, `87c5ed1c1`, `2026-12-16`) | [#151](https://github.com/omnipha/linux-qualcomm-sm8350/issues/151) pairing, A2DP playback (no authorized peer) |
 | 🟡 | USB | DWC3 host/gadget (`xhci` `usb2` `10000M` + UDC `super-speed`), QMP PHY `125 MHz` `pipe_clk`, Type-C/UCSI PD 3.0 (`7.3.8-gb226179cb49c`, `b226179cb`, `2026-12-16`) | [#152](https://github.com/omnipha/linux-qualcomm-sm8350/issues/152) USB 5 Gbps wire test (no SS cable/peer) |
 | 🟡 | Modem | MPSS `running`, `rmnet_ipa0` `UP`, `oem_stanvbk`/`oem_dycnvbk`+`modem_pr` staged, DMS `online`<->`low-power`, NAS limited camp (`-75 dBm`), UIM/WDS ready (`7.3.8-gb226179cb49c`, `b226179cb`, `2026-12-16`) | [#153](https://github.com/omnipha/linux-qualcomm-sm8350/issues/153) SIM card / data call; [#165](https://github.com/omnipha/linux-qualcomm-sm8350/issues/165) voice call, SMS |
-| 🟡 | GPS | QMI LOC `standalone` (`2026-12-13`); 1 Hz NMEA indoors (`c8b3ae65917e`, `2026-12-11`) | [#154](https://github.com/omnipha/linux-qualcomm-sm8350/issues/154) outdoor GPS fix |
+| 🟡 | GPS | QMI LOC `standalone`, XTRA source/validity (`168 h`), `1 Hz` `POSITION_REPORT_IND` (`IN_PROGRESS`) indoors (`7.3.8-gb226179cb49c`, `b226179cb`, `2026-12-16`) | [#154](https://github.com/omnipha/linux-qualcomm-sm8350/issues/154) outdoor GPS fix |
 | 🟡 | NFC | SN100T `nfc0` present (`2026-12-13`); NCI genetlink commands (`9fc283da1`, `2026-12-12`) | [#155](https://github.com/omnipha/linux-qualcomm-sm8350/issues/155) physical NFC tag test |
 
 ## 🔊 Media and sensors
