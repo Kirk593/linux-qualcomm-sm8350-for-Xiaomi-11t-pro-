@@ -67,7 +67,8 @@ if [ -n "${SRC}" ] && [ -d "${SRC}" ]; then
 		install_if_present "${SRC}" "${sbin_helper}" "${ROOT}/usr/local/sbin" 0755
 	done
 	for bin_helper in \
-		lemonadep-wifi-connect; do
+		lemonadep-wifi-connect \
+		lemonadep-torch; do
 		install_if_present "${SRC}" "${bin_helper}" "${ROOT}/usr/local/bin" 0755
 	done
 	if [ -d "${SRC}/ucm2/Qualcomm/sm8250/OnePlus-9-Pro" ]; then
@@ -87,11 +88,17 @@ if [ -n "${SRC}" ] && [ -d "${SRC}" ]; then
 fi
 
 install -d -m 0755 "${ROOT}/usr/local/sbin" "${ROOT}/etc/modules-load.d" \
-	"${ROOT}/etc/modprobe.d" \
+	"${ROOT}/etc/modprobe.d" "${ROOT}/etc/udev/rules.d" \
 	"${ROOT}/etc/systemd/journald.conf.d" "${ROOT}/etc/systemd/timesyncd.conf.d" \
 	"${ROOT}/etc/systemd/system.conf.d" "${ROOT}/etc/systemd/user.conf.d" \
 	"${ROOT}/etc/systemd/network" "${ROOT}/etc/ssh/sshd_config.d" \
 	"${ROOT}/etc/deck" "${ROOT}/etc/default"
+
+cat > "${ROOT}/etc/udev/rules.d/90-lemonadep-torch.rules" <<'EOF'
+# Allow members of the 'video' group (and deck/lemonadep-torch) to control rear torch LEDs.
+SUBSYSTEM=="leds", KERNEL=="*:flash*|*:torch*", RUN+="/usr/bin/chgrp video /sys%p/brightness", RUN+="/usr/bin/chmod 0664 /sys%p/brightness"
+EOF
+chmod 0644 "${ROOT}/etc/udev/rules.d/90-lemonadep-torch.rules"
 
 cat > "${ROOT}/etc/modprobe.d/lemonadep-remoteproc.conf" <<'EOF'
 # Serialize Qualcomm ADSP/MPSS/SLPI remoteproc startup via lemonadep-remoteproc.service

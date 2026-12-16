@@ -799,6 +799,11 @@ class LemonadepHybridDtbTest(unittest.TestCase):
         # Keep #56 PMIC ADC and temp-alarm disabled-stock + -ml nodes intact.
         self.assertIn('status = "disabled";', _node_text(dts, "/soc/qcom,spmi@c440000/qcom,pmk8350@0/vadc@3100"))
         self.assertIn("channel@403", _node_text(dts, "/soc/qcom,spmi@c440000/qcom,pmk8350@0/adc-ml@3100"))
+        flash_blk = _node_text(dts, "/soc/qcom,spmi@c440000/qcom,pm8350c@2/led-controller-ml@ee00")
+        self.assertIn('compatible = "qcom,pm8350c-flash-led", "qcom,spmi-flash-led";', flash_blk)
+        self.assertIn("led-sources = <1>;", flash_blk)
+        self.assertIn("led-sources = <2>;", flash_blk)
+        self.assertNotIn('status = "disabled"', flash_blk)
 
         # #76: /soc/qcom,turing@0x98900000 drops stale 1-cell downstream interconnects.
         turing_blk = _node_text(dts, "/soc/qcom,turing@0x98900000")

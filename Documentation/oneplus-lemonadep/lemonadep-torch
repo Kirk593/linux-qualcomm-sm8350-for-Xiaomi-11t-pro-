@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-3-Clause
+"""Userspace torch/flash LED control for OnePlus 9 Pro 5G (LE2123, lemonadep)."""
+
+import argparse
+import fnmatch
+import os
+import sys
+
+DEFAULT_LEDS_DIR = "/sys/class/leds"
+TORCH_PATTERNS = ("*:flash*", "*:torch*")
+
+
+def find_torch_leds(leds_dir: str, selected: list[str] | None = None) -> list[str]:
+    """Return sorted matching LED sysfs paths under leds_dir."""
+    if not os.path.isdir(leds_dir):
+        return []
+    paths: list[str] = []
+    for name in sorted(os.listdir(leds_dir)):
+        if selected:
+            if name not in selected:
+                continue
+        elif not any(fnmatch.fnmatch(name, pat) for pat in TORCH_PATTERNS):
+            continue
+        led_path = os.path.join(leds_dir, name)
+        if os.path.isfile(os.path.join(led_path, "brightness")):
+            paths.append(led_path)
+    return paths
+
+
+def read_int(path: str) -> int:
+    with open(path, "r", encoding="utf-8") as f:
+        return int(f.read().strip())
+
+
+def read_optional(path: str) -> str | None:
+    if not os.path.isfile(path):
+        return None
+    with open(path, "r", encoding="utf-8") as f:
+        return f.read().strip()
+
+
+def write_brightness(led_path: str, value: int) -> None:
+    bpath = os.path.join(led_path, "brightness")
+    with open(bpath, "w", encoding="utf-8") as f:
+        f.write(f"{value}\n")
+
+
+def compute_brightness(max_b: int, percent: int | None, raw: int | None) -> int:
+    if raw is not None:
+        if raw < 0 or raw > max_b:
+            raise ValueError(f"brightness {raw} out of range 0..{max_b}")
+        return raw
+    pct = 100 if percent is None else percent
+    if pct < 0 or pct > 100:
+        raise ValueError(f"percent {pct} out of range 0..100")
+    if pct == 0:
+        return 0
+    return max(1, (max_b * pct + 50) // 100)
+
+
+def cmd_status(leds: list[str]) -> int:
+    for led in leds:
+        name = os.path.basename(led)
+        cur = read_int(os.path.join(led, "brightness"))
+        max_b = read_int(os.path.join(led, "max_brightness"))
+        pct = round((cur * 100.0) / max_b) if max_b > 0 else 0
+        line = f"{name}: brightness={cur}/{max_b} ({pct}%)"
+        fault = read_optional(os.path.join(led, "flash_fault"))
+        if fault is not None:
+            line += f" flash_fault={fault}"
+        print(line)
+    return 0
+
+
+def cmd_set(leds: list[str], percent: int | None, raw: int | None) -> int:
+    for led in leds:
+        max_b = read_int(os.path.join(led, "max_brightness"))
+        target = compute_brightness(max_b, percent, raw)
+        write_brightness(led, target)
+    return cmd_status(leds)
+
+
+def cmd_toggle(leds: list[str], percent: int | None, raw: int | None) -> int:
+    any_on = any(read_int(os.path.join(led, "brightness")) > 0 for led in leds)
+    if any_on:
+        return cmd_set(leds, 0, None)
+    return cmd_set(leds, percent, raw)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(
+        prog="lemonadep-torch",
+        description="Control rear torch/flash LEDs via /sys/class/leds",
+    )
+    p.add_argument(
+        "--leds-dir",
+        default=DEFAULT_LEDS_DIR,
+        help=argparse.SUPPRESS,
+    )
+    p.add_argument(
+        "--led",
+        action="append",
+        dest="leds",
+        help="Target specific LED name (repeatable, e.g. white:flash-0)",
+    )
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    p_on = sub.add_parser("on", help="Turn torch on (default 100%%)")
+    grp = p_on.add_mutually_exclusive_group()
+    grp.add_argument(
+        "percent",
+        nargs="?",
+        type=int,
+        help="Brightness percentage 1..100 (default: 100)",
+    )
+    grp.add_argument(
+        "--brightness",
+        type=int,
+        dest="raw_brightness",
+        help="Raw sysfs brightness value (0..max_brightness)",
+    )
+
+    sub.add_parser("off", help="Turn torch off")
+
+    p_tog = sub.add_parser("toggle", help="Toggle torch on/off")
+    grp_t = p_tog.add_mutually_exclusive_group()
+    grp_t.add_argument(
+        "percent",
+        nargs="?",
+        type=int,
+        help="Brightness percentage 1..100 when turning on (default: 100)",
+    )
+    grp_t.add_argument(
+        "--brightness",
+        type=int,
+        dest="raw_brightness",
+        help="Raw sysfs brightness value when turning on",
+    )
+
+    sub.add_parser("status", help="Show current torch brightness and fault state")
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    leds = find_torch_leds(args.leds_dir, args.leds)
+    if not leds:
+        print(
+            f"lemonadep-torch: no matching torch/flash LEDs found under {args.leds_dir}",
+            file=sys.stderr,
+        )
+        return 1
+
+    try:
+        if args.cmd == "status":
+            return cmd_status(leds)
+        if args.cmd == "off":
+            return cmd_set(leds, 0, None)
+        if args.cmd == "on":
+            return cmd_set(leds, args.percent, args.raw_brightness)
+        if args.cmd == "toggle":
+            return cmd_toggle(leds, args.percent, args.raw_brightness)
+    except PermissionError as exc:
+        print(
+            f"lemonadep-torch: permission denied writing {exc.filename} "
+            "(run as root or ensure udev grants 'video' group write access)",
+            file=sys.stderr,
+        )
+        return 1
+    except ValueError as exc:
+        print(f"lemonadep-torch: {exc}", file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

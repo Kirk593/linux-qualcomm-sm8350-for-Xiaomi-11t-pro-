@@ -3309,6 +3309,31 @@ def build_hybrid_dts(stock_dtb0: bytes, bootargs: str) -> str:
 \t\t\t\t\t#interrupt-cells = <2>;
 \t\t\t\t\tphandle = <0x7db>;
 \t\t\t\t};
+
+\t\t\t\tled-controller-ml@ee00 {
+\t\t\t\t\tcompatible = "qcom,pm8350c-flash-led", "qcom,spmi-flash-led";
+\t\t\t\t\treg = <0xee00>;
+
+\t\t\t\t\tled-0 {
+\t\t\t\t\t\tfunction = "flash";
+\t\t\t\t\t\tcolor = <0>;
+\t\t\t\t\t\tfunction-enumerator = <0>;
+\t\t\t\t\t\tled-sources = <1>;
+\t\t\t\t\t\tled-max-microamp = <500000>;
+\t\t\t\t\t\tflash-max-microamp = <1500000>;
+\t\t\t\t\t\tflash-max-timeout-us = <1280000>;
+\t\t\t\t\t};
+
+\t\t\t\t\tled-1 {
+\t\t\t\t\t\tfunction = "flash";
+\t\t\t\t\t\tcolor = <0>;
+\t\t\t\t\t\tfunction-enumerator = <1>;
+\t\t\t\t\t\tled-sources = <2>;
+\t\t\t\t\t\tled-max-microamp = <500000>;
+\t\t\t\t\t\tflash-max-microamp = <1500000>;
+\t\t\t\t\t\tflash-max-timeout-us = <1280000>;
+\t\t\t\t\t};
+\t\t\t\t};
 \t\t\t};
 
 \t\t\tqcom,pm8350b@3 {
