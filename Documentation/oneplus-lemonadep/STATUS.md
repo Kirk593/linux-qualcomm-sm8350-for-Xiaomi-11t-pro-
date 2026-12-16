@@ -21,7 +21,7 @@ Measured on `LE2123` (1 unit), kernel `7.3.8-g699c33af851f` (`2026-12-11`) throu
 |---|---|---|---|
 | ✅ | Boot, storage | Flashed `boot_b` + `vendor_boot_b`, effective-cmdline `root=` gate + `vbmeta_b` slot & mandatory `boot`/`vendor_boot` readback verify, UFS 6 LUNs (`7.3.8-g4a18492a8a8d`, `4a18492a8`, `2026-12-16`) | `qbootctl` lacks cmdline `slot_suffix` (resolved via `vbmeta.device` PARTUUID) |
 | ✅ | Fastboot return | Automatic: panic (`8.1 s`), watchdog (`42.2 s`), broken boot (`15.1 s`, `699c33af851f`, `2026-12-11`) | Hardware watchdog not exposed (TZ-owned) |
-| 🟡 | Thermal, cpufreq | 35 zones (29 TSENS, `bq28z610-0`, 5 PMIC), 3 cpufreq policies (`7.3.8-g44b3aa6a1f37`, `44b3aa6a1`, `2026-12-13`); 6 s burn (`2026-12-11`) | Sustained load |
+| ✅ | Thermal, cpufreq | 35 zones, 3 policies; 180 s NEON burn peak `93.6 °C` (`cpu7-bottom`), `step_wise` `90 °C` cap `policy4`/`7` state `3`, `0` warnings (`7.3.8-g4a18492a8a8d`, `4a18492a8`, `2026-12-16`) | `pm8350c-thermal` stage-alarm only (`37.0 °C` default); EPSS caps 8-core Prime at `2688 MHz` & couples Gold HW floor to Prime |
 | 🟡 | Stability | `4.5 h` uptime (`411b3e933`); `devices_deferred` empty, `0` failed units, taint `0`, `0` softlockup/hung-task/WARNINGs (`7.3.8-g4a18492a8a8d`, `4a18492a8`, `2026-12-16`) | Long soak [#148](https://github.com/omnipha/linux-qualcomm-sm8350/issues/148); [#37](https://github.com/omnipha/linux-qualcomm-sm8350/issues/37) SoC reset cause unknown |
 | ✅ | Persistent rootfs | Debian ext4 on `sda21`/`sda20`, `root=PARTLABEL=linux` cmdline verified, `deck`/`keel`/`rudder` (`7.3.8-g0f1db471d10a`, `0f1db471d`, `2026-12-14`) | |
 
