@@ -30,7 +30,7 @@ Measured on `LE2123` (1 unit), kernel `7.3.8-g699c33af851f` (`2026-12-11`) throu
 | | Area | State | Open |
 |---|---|---|---|
 | ✅ | Display | 1080×2412 @ 120 Hz, `msm` DRM/DPU/DSI/vblank, MIPI DCS (`rddisbv` `16..4095`), `deck` `grim` capture (`a19083cba`); `0` `no encoder found for crtc`, `crtc-0/state` `0` `WARN_ON` (`7.3.8-g4a18492a8a8d`, `4a18492a8`, `2026-12-16`) | Compositor capture and panel state; no camera on the panel |
-| 🟡 | Touch | Synaptics TCM `s3908`: config parsed, `REPORT_TOUCH` enabled, `event2`; no `256` vs `132` B warning (`7.3.8-ga748c6836225`, `a748c6836`, `2026-12-13`) | [#149](https://github.com/omnipha/linux-qualcomm-sm8350/issues/149) real finger tap untested |
+| 🟡 | Touch | Synaptics TCM `s3908`: fw `EE003022`, `1439x3215`, `7/7` selftest, `libinput`/`keel` `event2`, IRQ `158` clean (`7.3.8-gb226179cb49c`, `b226179cb`, `2026-12-16`) | [#149](https://github.com/omnipha/linux-qualcomm-sm8350/issues/149) no captured real-finger event trace |
 | ✅ | GPU | Adreno 660, `freedreno` GLES 3.2 (`115.4 FPS`), devfreq `315–840 MHz` (`2181d8cd1`, `2026-12-11`) | |
 | ✅ | Haptics | AW8697 `/dev/input/event5` (`2026-12-13`); `FF_RUMBLE` ioctl (`9fc283da1`, `2026-12-12`) | |
 | 🟡 | Keys | Power, volume up/down input devices registered (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | [#150](https://github.com/omnipha/linux-qualcomm-sm8350/issues/150) physical key press |
