@@ -489,3 +489,22 @@ Measured read-only on `OnePlus 9 Pro 5G` (`LE2123`, `lemonadep`, `mb016`), kerne
   - `Speaker + Mic1` (1 kHz playback, `rc=0`): `DMIC1 ch0` `rms_ac=7258.0` `peak=12174.4` `1kHz_amp=10133.8`; `DMIC3 ch1` `rms_ac=2404.8` `peak=5829.3` `1kHz_amp=2918.3`.
   - **Measurement limit:** Hardware-to-hardware DMIC acoustic loopback telemetry only; no human listening test was performed.
 - **Kernel log check:** `journalctl -k -b 0` reports `0` `tfa987x`/audio errors and `0` SMMU `Unhandled context fault` lines (only the pre-existing benign `qcom-q6afe aprsvc:service:4:4: Unknown cmd 0x100f6` on session teardown).
+
+### Bounded Multi-Subsystem Stability Soak (`#148`, `2026-12-16`)
+
+- **Measured on:** OnePlus 9 Pro 5G (`LE2123`, `lemonadep`, `mb016`), kernel `7.3.8-gb226179cb49c` (running kernel commit `b226179cb49c`, docs on `0c73a80de`), boot `dd79f4ce47d146e99abfac9a9ac60101` (started `2026-12-16T17:45:40Z`).
+- **Duration & scope (stopped early by owner order):** Planned `36` 10-minute interval cycles (`0..36`, `6 h`); stopped by owner order after `21` completed cycles (`cycle 0..20`, `18:11:15Z..21:31:07Z`), covering `12,020.15 s` (`3.34 h`) active soak duration and `13,518.98 s` (`3.76 h`) uptime at cycle `20` (`13,921 s` / `3.87 h` live uptime at close).
+- **Per-cycle workload (`21/21` cycles passed):**
+  - **CPU (`soak_cpu_mem --cpu 4 15`):** `4` threads running xorshift/FP loops for `15.00 s` (`3,493,120..3,498,240` iterations, `21/21` `rc=0`).
+  - **Memory (`soak_cpu_mem --mem 256`):** `256 MiB` anonymous `mmap` page-stride pattern write/verify/unmap (`21/21` `rc=0`); `MemAvailable` `8,808,452..9,096,108 kB` (`8,878,872` -> `9,004,456 kB`), `SUnreclaim` `68,724 -> 69,624 kB`, `oom_kill=0`.
+  - **UFS (`sda20` `/home`):** `16 MiB` random write + `fsync` + SHA-256 readback (`21/21` `sha_match=true`, write `0.154..0.202 s`, read `0.040..0.058 s`).
+  - **Wi-Fi (`wlp1s0`):** Associated across `21/21` cycles (`-73..-67 dBm`), `5`-packet gateway ping `0%` packet loss across `21/21` cycles (`avg RTT 2.810..6.346 ms`).
+  - **QMI / remoteproc / IIO:** `adsp`, `modem`, and `slpi` stayed `running` across `21/21` cycles; `qmicli -d qrtr://0` DMS operating mode and LOC `standalone` `21/21` OK; `pm8350b_vbat_sns` (`4.357..4.362 V`) and `ist8801` `hall-up`/`hall-down` readable `21/21`.
+  - **USB gadget:** `configured` / `usb0` `UP+LOWER_UP` in cycles `0..9`, transitioning to `default` / `usb0_up=false` in cycles `10..20` after a physical Type-C cable/port event at `19:46:10–19:46:32Z` (VBUS remained `5.04–5.08 V`).
+  - **Thermal & power:** `35` thermal zones; `max_tsens` `34.4..38.0 °C`, `max_pmic` `30.95..34.896 °C`, `bq28z610-0` battery `26.5..29.7 °C` at `100%` SoC.
+- **Hourly deep checks (`4/4` cycles: `0, 6, 12, 18`):**
+  - **Display:** `org.gnome.ScreenSaver.SetActive` `false -> true` toggled `dpms` `Off -> On -> Off`, `/sys/kernel/debug/dri/1/crtc-0/state` (`intf_mode: 1`, `rc=0`), and `grim` Wayland screenshot (`26,914..52,105` B, `rc=0`).
+  - **Bluetooth & Audio:** `hci0 UP RUNNING` + `btmgmt find` (`72..120` `dev_found` events, `rc=0`); `arecord -D hw:0,2` `1 s` DMIC capture (`rc=0`).
+  - **PMK8350 PON log:** `tools/lemonadep_pon_log.py` decoded `29` FIFO entries, `0` fault entries on all `4` checks.
+- **Health & kernel log summary:** `0` resets (`boot_id` unchanged), `/proc/sys/kernel/tainted` = `0`, `systemctl is-system-running` = `running`, `0` failed units, `/sys/kernel/debug/devices_deferred` empty (`0` entries), `/sys/fs/pstore` empty (`0` files), and `0` severe kernel events (`hung_task`, `soft lockup`, `hard lockup`, `BUG:`, `Oops:`, `Call trace:`, `WARNING:`, `Unhandled context fault`, `oom-killer`). Warning-priority kernel log lines during the soak totaled `23`: `8` benign `qcom-q6afe aprsvc:service:4:4: Unknown cmd 0x100f6` (2 per `arecord` check), `1` `ath11k_pci 0000:01:00.0: msdu_done bit in attention is not set` (cycle 7), and `14` lines from the `19:46Z` Type-C cable event (`qcom_battmgr` unknown notifications `0x39..0x3f`, `ucsi_glink` `failed to set usb role:0`, `dwc3` `request ... was not queued to ep3in`, `wcd938x_codec` `Impedance detect ramp error`).
+- **Measurement limit:** Soak stopped by owner order at `21/37` cycles (`3.34 h` active soak / `3.87 h` uptime) rather than running the full `6 h` window.
