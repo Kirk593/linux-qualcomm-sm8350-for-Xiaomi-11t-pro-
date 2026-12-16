@@ -33,7 +33,7 @@ Measured on `LE2123` (1 unit), kernel `7.3.8-g699c33af851f` (`2026-12-11`) throu
 | 🟡 | Touch | Synaptics TCM `s3908`: fw `EE003022`, `1439x3215`, `7/7` selftest, `libinput`/`keel` `event2`, IRQ `158` clean (`7.3.8-gb226179cb49c`, `b226179cb`, `2026-12-16`) | [#149](https://github.com/omnipha/linux-qualcomm-sm8350/issues/149) no captured real-finger event trace |
 | ✅ | GPU | Adreno 660, `freedreno` GLES 3.2 (`115.4 FPS`), devfreq `315–840 MHz` (`2181d8cd1`, `2026-12-11`) | |
 | ✅ | Haptics | AW8697 `/dev/input/event5` (`2026-12-13`); `FF_RUMBLE` ioctl (`9fc283da1`, `2026-12-12`) | |
-| 🟡 | Keys | Power, volume up/down input devices registered (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | [#150](https://github.com/omnipha/linux-qualcomm-sm8350/issues/150) physical key press |
+| 🟡 | Keys | `pmic_pwrkey` (`event0` `KEY_POWER`), `pmic_resin` (`event1` `KEY_VOLUMEUP`), `gpio-keys` (`event3` `KEY_VOLUMEDOWN`, PM8350 GPIO6 `high`/idle) registered in `libinput`/`keel`, IRQs `135`/`136`/`176` `0` spurious (`7.3.8-gb226179cb49c`, `b226179cb`, `2026-12-16`) | [#150](https://github.com/omnipha/linux-qualcomm-sm8350/issues/150) physical key press |
 
 ## 📡 Connectivity
 
