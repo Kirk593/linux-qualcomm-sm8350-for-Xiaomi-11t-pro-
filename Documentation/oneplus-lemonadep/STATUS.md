@@ -40,7 +40,7 @@ Measured on `LE2123` (1 unit), kernel `7.3.8-g699c33af851f` (`2026-12-11`) throu
 | | Area | State | Open |
 |---|---|---|---|
 | ✅ | Wi-Fi | WCN6855 5 GHz Wi-Fi 6 (`-67 dBm`, `576/1153 Mbps`), DHCP, `deck` `nl80211` (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | |
-| ✅ | Bluetooth | `hci0` `UP RUNNING`, BT `5.2` (`2026-12-13`); 76-device scan (`b5b9b9080`, `2026-12-12`) | [#151](https://github.com/omnipha/linux-qualcomm-sm8350/issues/151) pairing, audio |
+| ✅ | Bluetooth | `hci0` `UP RUNNING`, BT `5.2`, `wcnhpbtfw10.tlv`/`wcnhpnv10.bin` (`BTFM.HSP.1.0.0-00978-QCAHSPROMZ-2`), `19` A2DP endpoints, `61`-device scan (`7.3.8-g48437573b218`, `87c5ed1c1`, `2026-12-16`) | [#151](https://github.com/omnipha/linux-qualcomm-sm8350/issues/151) pairing, A2DP playback (no authorized peer) |
 | 🟡 | USB | DWC3 host/gadget, Type-C/UCSI PD 3.0 (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | [#152](https://github.com/omnipha/linux-qualcomm-sm8350/issues/152) USB 5 Gbps wire test (USB 2 cable only) |
 | 🟡 | Modem | MPSS `running`, `rmnet_ipa0` `UP`, QMI DMS/NAS (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | [#153](https://github.com/omnipha/linux-qualcomm-sm8350/issues/153) SIM card / data call |
 | 🟡 | GPS | QMI LOC `standalone` (`2026-12-13`); 1 Hz NMEA indoors (`c8b3ae65917e`, `2026-12-11`) | [#154](https://github.com/omnipha/linux-qualcomm-sm8350/issues/154) outdoor GPS fix |
