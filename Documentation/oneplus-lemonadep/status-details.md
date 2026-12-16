@@ -522,3 +522,10 @@ Measured read-only on `OnePlus 9 Pro 5G` (`LE2123`, `lemonadep`, `mb016`), kerne
 - **Input devices & DT wiring:** `/dev/input/event0` (`pmic_pwrkey`, `KEY_POWER` `116`, IRQ `135` `pmic_arb`), `/dev/input/event1` (`pmic_resin`, `KEY_VOLUMEUP` `115`, IRQ `136` `pmic_arb`), and `/dev/input/event3` (`gpio-keys`, `KEY_VOLUMEDOWN` `114`, IRQ `176` `spmi-gpio 5 Edge volume_down`, `/proc/device-tree/soc/gpio_keys/vol_up` wired to PM8350 GPIO 6 active-low with `15 ms` debounce).
 - **Live state:** `EVIOCGKEY` reports `currently_pressed=[]` on `event0`/`event1`/`event3`; PM8350 `gpio6` reads `in high pull-up 30uA` (unpressed idle); `0` spurious interrupts on IRQs `135`/`136`/`176`; `libinput list-devices` classifies all three as `Capabilities: keyboard` on `seat0`, and `keel` holds all three open (`fd 36..38`).
 - **Measurement limit:** No human physical press was performed on power, volume up, or volume down, so live key-press event traces remain uncollected (`#150` stays open).
+
+### USB SuperSpeed Software-Side Verification (`#152`, `2026-12-16`)
+
+- **Measured on:** `LE2123`, `lemonadep`, `mb016`, kernel `7.3.8-gb226179cb49c` (`b226179cb`), `2026-12-16`.
+- **PHY, Type-C & UDC state:** `88e8000.phy-ml::pipe_clk` runs at `125,000,000 Hz`, `gcc_usb3_prim_phy_aux_clk` at `19.2 MHz`, `gcc_usb30_prim_master_clk` at `200 MHz`; `/sys/class/typec_mux/88e8000.phy-ml-{mux,switch}` registered; `/sys/class/typec/port0` reports `usb_capability=usb2 [usb3]`, `PD 3.0`, `Type-C 1.3`, `orientation=normal`; `/sys/class/udc/a600000.usb/maximum_speed=super-speed`.
+- **Host/device role switch:** Toggling `/sys/class/usb_role/a600000.usb-role-switch/role` `device -> host -> device` cleanly registered `xhci-hcd.2.auto` (`usb1` `480` Mbps + `usb2` `10000` Mbps `USB 3.1 Enhanced SuperSpeed`) and cleanly deregistered back to `device` with `0` kernel warnings.
+- **Measurement limit:** No USB 3 SuperSpeed cable or SuperSpeed host/peripheral peer is attached on the bench, so live 5 Gbps link training and throughput remain untested (`#152` stays open).
