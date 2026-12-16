@@ -567,3 +567,9 @@ Measured read-only on `OnePlus 9 Pro 5G` (`LE2123`, `lemonadep`, `mb016`), kerne
 - **Measured on:** `LE2123`, `lemonadep`, `mb016`, kernel `7.3.8-gb226179cb49c` (`b226179cb`), `2026-12-16`.
 - **IIO & IRQ checks:** `iio:device1` (`ist8801`, `hall-up`, `8-0019`, `in_magn_z_raw=170`, `scale=0.001000`) and `iio:device2` (`ist8801`, `hall-down`, `8-0018`, `in_magn_z_raw=442`, `scale=0.001000`) both stream live readings and fire hardware threshold IRQs (`222: msmgpio 50 Edge 8-0019` `0 -> 2`, `226: msmgpio 51 Edge 8-0018` `0 -> 2`) when threshold windows are armed around the live resting value.
 - **Measurement limit:** No person is present to physically move the alert slider through its three positions, so per-position magnetic thresholds remain untested (`#159` stays open).
+
+### Wireless Charging Software-Side Check (`#160`, `2026-12-16`)
+
+- **Measured on:** `LE2123`, `lemonadep`, `mb016`, kernel `7.3.8-gb226179cb49c` (`b226179cb`), `2026-12-16`.
+- **Power-supply & DT state:** `/sys/class/power_supply/qcom-battmgr-wls` is registered via `pmic-glink` (`type=Wireless`, `online=0`, `voltage_now=0`, `voltage_max=0`, `current_max=0`, `current_now=287000..466000`), `bq28z610-0` reports `Charging`, `100%`, `8.714 V`, `27.0 °C`, and `upower -d` reports `DisplayDevice` `charging` `100%` cleanly. Stock `dtb#0` contains disabled `/soc/i2c@980000/oplus,p9415@3b` (Qi RX IC with `rx_con`/`rx_en`/`rx_event` GPIOs) which has no mainline driver or DT wiring.
+- **Measurement limit:** No Qi wireless charging pad is present on the bench, so live wireless power delivery and whether ADSP `qcom-battmgr-wls` alone suffices without `p9415` remain untested (`#160` stays open).

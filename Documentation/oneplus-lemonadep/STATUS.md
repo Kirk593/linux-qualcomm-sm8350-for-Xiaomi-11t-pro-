@@ -63,7 +63,7 @@ Measured on `LE2123` (1 unit), kernel `7.3.8-g699c33af851f` (`2026-12-11`) throu
 | ✅ | Sensors | SLPI `running`, accel/ALS/proximity/compass streaming (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | [#163](https://github.com/omnipha/linux-qualcomm-sm8350/issues/163) motion stimulus; [#164](https://github.com/omnipha/linux-qualcomm-sm8350/issues/164) proximity NEAR |
 | 🟡 | Fingerprint | `/dev/goodix_fp` + `/dev/tee0` (`impl_id=5`), QSEECOM TA `goodixfp` (`chip_type=0x9` `224x192` `rev=0x1231`) + `sensor_capture_img` + HBM (`7.3.8-gb226179cb49c`, `b226179cb`, `2026-12-16`) | [#158](https://github.com/omnipha/linux-qualcomm-sm8350/issues/158) physical fingerprint enroll / match |
 | 🟡 | Hall sensors | IST8801 `hall-up` (`170`) / `hall-down` (`442`), threshold IRQs `222`/`226` `0 -> 2` (`7.3.8-gb226179cb49c`, `b226179cb`, `2026-12-16`) | [#159](https://github.com/omnipha/linux-qualcomm-sm8350/issues/159) physical hall slider movement |
-| ✅ | Battery, charger | `bq28z610-0` + `qcom-battmgr` USB/WLS, UPower clean (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | [#160](https://github.com/omnipha/linux-qualcomm-sm8350/issues/160) wireless pad charging test |
+| ✅ | Battery, charger | `bq28z610-0` (`100%`, `8.714 V`) + `qcom-battmgr` USB/WLS (`online=0`), UPower clean (`7.3.8-gb226179cb49c`, `b226179cb`, `2026-12-16`) | [#160](https://github.com/omnipha/linux-qualcomm-sm8350/issues/160) Qi pad test + `oplus,p9415@3b` unimplemented |
 
 ## 🔗 Evidence
 
