@@ -51,7 +51,7 @@ Measured on `LE2123` (1 unit), kernel `7.3.8-g699c33af851f` (`2026-12-11`) throu
 
 | | Area | State | Open |
 |---|---|---|---|
-| 🟡 | Audio | ALSA `card 0`, dual TFA9874 `Speaker`/`Earpiece` UCM2 split + `DMIC1`/`3` loopback (`7.3.8-gb226179cb49c`, `b226179cb`, `2026-12-16`); WCD9385, `event6` (`2026-12-13`) | [#156](https://github.com/omnipha/linux-qualcomm-sm8350/issues/156) physical headset plug-in |
+| 🟡 | Audio | ALSA `card 0`, dual TFA9874 `Speaker`/`Earpiece` UCM2 split + `DMIC1`/`3` loopback (`7.3.8-gb226179cb49c`, `b226179cb`, `2026-12-16`); WCD9385 `Headphones`/`Headset` PCM OK, `fsa4480` `0x42` unattached & MBHC phantom jack-on | [#156](https://github.com/omnipha/linux-qualcomm-sm8350/issues/156) `fsa4480` DT wiring + physical headset plug-in |
 | ✅ | Rear main camera | Sony IMX789 48 MP: `4000x3008` and `2176x1224` raw capture at `30 fps`, autofocus sweep (`10b71d0a4`, `2026-12-12`) | OIS [#161](https://github.com/omnipha/linux-qualcomm-sm8350/issues/161) |
 | ✅ | Rear ultrawide camera | Sony IMX766 50 MP: `4096x3072` raw capture at `30 fps`, autofocus sweep (`10b71d0a4`, `2026-12-12`) | OIS [#161](https://github.com/omnipha/linux-qualcomm-sm8350/issues/161) |
 | ✅ | Rear telephoto camera | OmniVision OV08A10 8 MP: `3264x2448` raw capture at `30 fps`, autofocus sweep (`10b71d0a4`, `2026-12-12`) | |

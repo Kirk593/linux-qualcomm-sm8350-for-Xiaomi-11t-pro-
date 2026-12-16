@@ -548,3 +548,10 @@ Measured read-only on `OnePlus 9 Pro 5G` (`LE2123`, `lemonadep`, `mb016`), kerne
 - **Measured on:** `LE2123`, `lemonadep`, `mb016`, kernel `7.3.8-gb226179cb49c` (`b226179cb`), `2026-12-16`.
 - **Genetlink & IRQ checks:** `nxp-nci_i2c 8-0028` (`nfc0`, `rfkill1` unblocked `soft=0 hard=0`) passed `NFC_CMD_GET_DEVICE` (`idx=0 name=nfc0 protos=0xfe`), `NFC_CMD_DEV_UP` (`0`), `NFC_CMD_START_POLL` (`IM=0xfe`, `0`), `NFC_CMD_STOP_POLL` (`0`), and `NFC_CMD_DEV_DOWN` (`0`), servicing `10` live `nxp-nci_i2c` IRQs (`irq 225`, `msmgpio 87`) with `0` driver errors.
 - **Measurement limit:** No physical NFC tag is present on the bench, so tag detection and NDEF/tag readback remain untested (`#155` stays open).
+
+### Analog Headset Audio & Jack Detection Software-Side Check (`#156`, `2026-12-16`)
+
+- **Measured on:** `LE2123`, `lemonadep`, `mb016`, kernel `7.3.8-gb226179cb49c` (`b226179cb`), `2026-12-16`.
+- **ALSA / UCM2 checks:** `alsaucm -c hw:0 set _verb HiFi set _enadev Headphones` + `aplay -D hw:0,1` (`48 kHz` stereo 1 kHz sine, `1.0 s`) and `_enadev Headset` + `arecord -D hw:0,2` (`1.0 s`) both completed (`rc=0`), followed by clean `alsaucm` idle reset.
+- **Software/DT gap found:** `i2c-7` (`0xa94000`, `i2c13`) address `0x42` holds an active FSA4480 USB-C analog audio switch (`ID reg 0x00 = 0x09`, `0x04 = 0x98`, `0x17 = 0x01`), but `sm8350-oneplus-lemonadep.dts` leaves `fsa4480` as a DTBO stub (`stub-fsa4480`) without `"fcs,fsa4480"` or `pmic-glink` `port@2` wiring (`fsa4480.ko` not bound). Additionally, `wcd938x_codec` logged `Impedance detect ramp error, c1=0, x1=0x0` (3x at `19:46:32Z` on Type-C cable change) and currently reports phantom jack-insert state (`Headphone Jack=on`, `Mic Jack=on`, `/dev/input/event6` `SW` bits `[2, 4, 7]` active) with no headset attached.
+- **Measurement limit:** No USB-C analog headset/adapter is attached on the bench, so physical plug-in detection, acoustic output, and headset mic capture remain untested (`#156` stays open).
