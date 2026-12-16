@@ -52,13 +52,13 @@ Measured on `LE2123` (1 unit), kernel `7.3.8-g699c33af851f` (`2026-12-11`) throu
 | | Area | State | Open |
 |---|---|---|---|
 | 🟡 | Audio | ALSA `card 0`, dual TFA9874 `Speaker`/`Earpiece` UCM2 split + `DMIC1`/`3` loopback (`7.3.8-gb226179cb49c`, `b226179cb`, `2026-12-16`); WCD9385 `Headphones`/`Headset` PCM OK, `fsa4480` `0x42` unattached & MBHC phantom jack-on | [#156](https://github.com/omnipha/linux-qualcomm-sm8350/issues/156) `fsa4480` DT wiring + physical headset plug-in |
-| ✅ | Rear main camera | Sony IMX789 48 MP: `4000x3008` and `2176x1224` raw capture at `30 fps`, autofocus sweep (`10b71d0a4`, `2026-12-12`) | OIS [#161](https://github.com/omnipha/linux-qualcomm-sm8350/issues/161) |
-| ✅ | Rear ultrawide camera | Sony IMX766 50 MP: `4096x3072` raw capture at `30 fps`, autofocus sweep (`10b71d0a4`, `2026-12-12`) | OIS [#161](https://github.com/omnipha/linux-qualcomm-sm8350/issues/161) |
-| ✅ | Rear telephoto camera | OmniVision OV08A10 8 MP: `3264x2448` raw capture at `30 fps`, autofocus sweep (`10b71d0a4`, `2026-12-12`) | |
+| ✅ | Rear main camera | Sony IMX789 48 MP: `4000x3008` and `2176x1224` raw capture at `30 fps`, autofocus sweep (`10b71d0a4`, `2026-12-12`) | OIS `LC898128` closed FW [#161](https://github.com/omnipha/linux-qualcomm-sm8350/issues/161) |
+| ✅ | Rear ultrawide camera | Sony IMX766 50 MP: `4096x3072` raw capture at `30 fps`, autofocus sweep (`10b71d0a4`, `2026-12-12`) | |
+| ✅ | Rear telephoto camera | OmniVision OV08A10 8 MP: `3264x2448` raw capture at `30 fps`, autofocus sweep (`10b71d0a4`, `2026-12-12`) | OIS `LC898124` closed FW [#161](https://github.com/omnipha/linux-qualcomm-sm8350/issues/161) |
 | ✅ | Rear monochrome camera | GalaxyCore GC02M1B 2 MP: `1600x1200` raw capture (`10b71d0a4`, `2026-12-12`) | |
 | ✅ | Front camera | Sony IMX471 16 MP: `1928x1088` raw capture (`10b71d0a4`, `2026-12-12`) | |
 | ⚪ | Photo capture (camera app stack) | Raw frames only; no userspace camera stack or saved photo | [#167](https://github.com/omnipha/linux-qualcomm-sm8350/issues/167) |
-| 🔴 | Camera OIS | Closed firmware (LC898128/LC898124), unimplemented | [#161](https://github.com/omnipha/linux-qualcomm-sm8350/issues/161) |
+| 🔴 | Camera OIS | `LC898128` (`IMX789`, `cci0_i2c1`) & `LC898124` (`OV08A10`, `cci1_i2c1`, GPIO `178`) power/CCI/SLPI constraints documented (`7.3.8-gb226179cb49c`, `b226179cb`, `2026-12-16`) | Closed DSP FW + CamX/SLPI OIS servo; not implementable in mainline [#161](https://github.com/omnipha/linux-qualcomm-sm8350/issues/161) |
 | ✅ | Flash, torch | PM8350C `0xee00` (`white:flash-0`/`1`), `lemonadep-torch`, `500 mA`/ch regmap, USB `+656 mA`, IMX789 `+6.4 DN` (`7.3.8-g48437573b218`, `48437573b`, `2026-12-16`) | Flash strobe & `v4l2-flash` sensor link untested |
 | ✅ | Sensors | SLPI `running`, accel/ALS/proximity/compass streaming (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | [#163](https://github.com/omnipha/linux-qualcomm-sm8350/issues/163) motion stimulus; [#164](https://github.com/omnipha/linux-qualcomm-sm8350/issues/164) proximity NEAR |
 | 🟡 | Fingerprint | `/dev/goodix_fp` + `/dev/tee0` (`impl_id=5`), QSEECOM TA `goodixfp` (`chip_type=0x9` `224x192` `rev=0x1231`) + `sensor_capture_img` + HBM (`7.3.8-gb226179cb49c`, `b226179cb`, `2026-12-16`) | [#158](https://github.com/omnipha/linux-qualcomm-sm8350/issues/158) physical fingerprint enroll / match |
