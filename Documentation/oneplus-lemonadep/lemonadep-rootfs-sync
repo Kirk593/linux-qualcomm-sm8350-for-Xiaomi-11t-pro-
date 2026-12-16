@@ -158,18 +158,19 @@ cat > "${ROOT}/usr/local/sbin/lemonadep-early-setup" <<'EOF'
 set -eu
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
-mkdir -p /run/pstore /run/dbus /run/sshd /run/rmtfs /mnt/persist /mnt/modem \
-	/lib/firmware/ath11k/WCN6855/hw1.1 /lib/firmware/qcom/sm8350
+mkdir -p /run/pstore /run/dbus /run/sshd /run/rmtfs /mnt/persist /mnt/modem /mnt/bluetooth \
+	/lib/firmware/ath11k/WCN6855/hw1.1 /lib/firmware/qcom/sm8350 /lib/firmware/qca
 chmod 0755 /run/sshd /lib/firmware /lib/firmware/qcom /lib/firmware/qcom/sm8350 \
-	/lib/firmware/ath11k /lib/firmware/ath11k/WCN6855 /lib/firmware/ath11k/WCN6855/hw1.1
+	/lib/firmware/ath11k /lib/firmware/ath11k/WCN6855 /lib/firmware/ath11k/WCN6855/hw1.1 \
+	/lib/firmware/qca
 touch /run/boot-ok
 
 if [ ! -s /etc/machine-id ] && command -v dbus-uuidgen >/dev/null 2>&1; then
 	dbus-uuidgen > /etc/machine-id 2>/dev/null || true
 fi
 
-# Mount read-only stock persist & modem_b partitions for on-device board/regdb/DSP firmware.
-for pair in "persist:/mnt/persist" "modem_b:/mnt/modem"; do
+# Mount read-only stock persist, modem_b, and bluetooth_b partitions for on-device firmware.
+for pair in "persist:/mnt/persist" "modem_b:/mnt/modem" "bluetooth_b:/mnt/bluetooth"; do
 	lbl="${pair%%:*}"
 	mp="${pair#*:}"
 	if ! mountpoint -q "${mp}" 2>/dev/null; then
@@ -185,16 +186,29 @@ for pair in "persist:/mnt/persist" "modem_b:/mnt/modem"; do
 	fi
 done
 
-# Materialize real files for WLAN so ath11k never races mount on subsequent boots.
+# Materialize real files for WLAN and Bluetooth fallback so drivers never race mount on subsequent boots.
 for pair in \
 	"/mnt/modem/image/amss.bin:/lib/firmware/ath11k/WCN6855/hw1.1/amss.bin" \
 	"/mnt/persist/bdwlan.elf:/lib/firmware/ath11k/WCN6855/hw1.1/board.bin" \
-	"/mnt/persist/regdb.bin:/lib/firmware/ath11k/WCN6855/hw1.1/regdb.bin"; do
+	"/mnt/persist/regdb.bin:/lib/firmware/ath11k/WCN6855/hw1.1/regdb.bin" \
+	"/mnt/bluetooth/image/hpbtfw10.tlv:/lib/firmware/qca/hpbtfw10.tlv" \
+	"/mnt/bluetooth/image/hpnv10.bin:/lib/firmware/qca/hpnv10.bin"; do
 	src="${pair%%:*}"
 	dst="${pair#*:}"
 	if [ -r "${src}" ] && { [ -L "${dst}" ] || [ ! -s "${dst}" ]; }; then
 		rm -f "${dst}"
 		cp "${src}" "${dst}" && chmod 0644 "${dst}" || true
+	fi
+done
+
+# Ensure qca/wcnhpbtfw10.tlv and qca/wcnhpnv10.bin exist (preserve linux-firmware files if present).
+for pair in \
+	"hpbtfw10.tlv:/lib/firmware/qca/wcnhpbtfw10.tlv" \
+	"hpnv10.bin:/lib/firmware/qca/wcnhpnv10.bin"; do
+	target="${pair%%:*}"
+	dst="${pair#*:}"
+	if [ ! -e "${dst}" ] && [ -s "/lib/firmware/qca/${target}" ]; then
+		ln -sf "${target}" "${dst}" || true
 	fi
 done
 
