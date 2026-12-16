@@ -24,6 +24,7 @@ Measured on `LE2123` (1 unit), kernel `7.3.8-g699c33af851f` (`2026-12-11`) throu
 | ✅ | Thermal, cpufreq | 35 zones, 3 policies; 180 s NEON burn peak `93.6 °C` (`cpu7-bottom`), `step_wise` `90 °C` cap `policy4`/`7` state `3`, `0` warnings (`7.3.8-g4a18492a8a8d`, `4a18492a8`, `2026-12-16`) | `pm8350c-thermal` stage-alarm only (`37.0 °C` default); EPSS caps 8-core Prime at `2688 MHz` & couples Gold HW floor to Prime |
 | ✅ | Stability | `3.34 h` active soak (`21` cycles `0..20`, `3.87 h` uptime on `7.3.8-gb226179cb49c`, `b226179cb`, `2026-12-16`) + `4.5 h` earlier uptime (`411b3e933`); `0` resets, `devices_deferred` empty, `0` failed units, taint `0`, `0` softlockup/hung-task/WARNINGs | Stopped at `21/37` cycles (`3.34 h` of `6 h`) by owner order; [#37](https://github.com/omnipha/linux-qualcomm-sm8350/issues/37) historical 2026-12-12 reset cause unknown |
 | ✅ | Persistent rootfs | Debian ext4 on `sda21`/`sda20`, `root=PARTLABEL=linux` cmdline verified, `deck`/`keel`/`rudder` (`7.3.8-g0f1db471d10a`, `0f1db471d`, `2026-12-14`) | |
+| ⚪ | Suspend, wake, idle power | Not measured | [#168](https://github.com/omnipha/linux-qualcomm-sm8350/issues/168) |
 
 ## 🖥️ Display and input
 
@@ -39,10 +40,10 @@ Measured on `LE2123` (1 unit), kernel `7.3.8-g699c33af851f` (`2026-12-11`) throu
 
 | | Area | State | Open |
 |---|---|---|---|
-| ✅ | Wi-Fi | WCN6855 5 GHz Wi-Fi 6 (`-67 dBm`, `576/1153 Mbps`), DHCP, `deck` `nl80211` (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | |
+| ✅ | Wi-Fi | WCN6855 5 GHz Wi-Fi 6 (`-67 dBm`, `576/1153 Mbps`), DHCP, `deck` `nl80211` (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | [#166](https://github.com/omnipha/linux-qualcomm-sm8350/issues/166) hotspot / AP mode untested |
 | ✅ | Bluetooth | `hci0` `UP RUNNING`, BT `5.2`, `wcnhpbtfw10.tlv`/`wcnhpnv10.bin` (`BTFM.HSP.1.0.0-00978-QCAHSPROMZ-2`), `19` A2DP endpoints, `61`-device scan (`7.3.8-g48437573b218`, `87c5ed1c1`, `2026-12-16`) | [#151](https://github.com/omnipha/linux-qualcomm-sm8350/issues/151) pairing, A2DP playback (no authorized peer) |
 | 🟡 | USB | DWC3 host/gadget, Type-C/UCSI PD 3.0 (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | [#152](https://github.com/omnipha/linux-qualcomm-sm8350/issues/152) USB 5 Gbps wire test (USB 2 cable only) |
-| 🟡 | Modem | MPSS `running`, `rmnet_ipa0` `UP`, QMI DMS/NAS (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | [#153](https://github.com/omnipha/linux-qualcomm-sm8350/issues/153) SIM card / data call |
+| 🟡 | Modem | MPSS `running`, `rmnet_ipa0` `UP`, QMI DMS/NAS (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | [#153](https://github.com/omnipha/linux-qualcomm-sm8350/issues/153) SIM card / data call; [#165](https://github.com/omnipha/linux-qualcomm-sm8350/issues/165) voice call, SMS |
 | 🟡 | GPS | QMI LOC `standalone` (`2026-12-13`); 1 Hz NMEA indoors (`c8b3ae65917e`, `2026-12-11`) | [#154](https://github.com/omnipha/linux-qualcomm-sm8350/issues/154) outdoor GPS fix |
 | 🟡 | NFC | SN100T `nfc0` present (`2026-12-13`); NCI genetlink commands (`9fc283da1`, `2026-12-12`) | [#155](https://github.com/omnipha/linux-qualcomm-sm8350/issues/155) physical NFC tag test |
 
@@ -56,6 +57,7 @@ Measured on `LE2123` (1 unit), kernel `7.3.8-g699c33af851f` (`2026-12-11`) throu
 | ✅ | Rear telephoto camera | OmniVision OV08A10 8 MP: `3264x2448` raw capture at `30 fps`, autofocus sweep (`10b71d0a4`, `2026-12-12`) | |
 | ✅ | Rear monochrome camera | GalaxyCore GC02M1B 2 MP: `1600x1200` raw capture (`10b71d0a4`, `2026-12-12`) | |
 | ✅ | Front camera | Sony IMX471 16 MP: `1928x1088` raw capture (`10b71d0a4`, `2026-12-12`) | |
+| ⚪ | Photo capture (camera app stack) | Raw frames only; no userspace camera stack or saved photo | [#167](https://github.com/omnipha/linux-qualcomm-sm8350/issues/167) |
 | 🔴 | Camera OIS | Closed firmware (LC898128/LC898124), unimplemented | [#161](https://github.com/omnipha/linux-qualcomm-sm8350/issues/161) |
 | ✅ | Flash, torch | PM8350C `0xee00` (`white:flash-0`/`1`), `lemonadep-torch`, `500 mA`/ch regmap, USB `+656 mA`, IMX789 `+6.4 DN` (`7.3.8-g48437573b218`, `48437573b`, `2026-12-16`) | Flash strobe & `v4l2-flash` sensor link untested |
 | ✅ | Sensors | SLPI `running`, accel/ALS/proximity/compass streaming (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | [#163](https://github.com/omnipha/linux-qualcomm-sm8350/issues/163) motion stimulus; [#164](https://github.com/omnipha/linux-qualcomm-sm8350/issues/164) proximity NEAR |
