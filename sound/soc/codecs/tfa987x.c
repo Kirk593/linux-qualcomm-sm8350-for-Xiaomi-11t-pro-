@@ -10,6 +10,7 @@
 #include <linux/gpio/consumer.h>
 #include <linux/i2c.h>
 #include <linux/module.h>
+#include <linux/mutex.h>
 #include <linux/regmap.h>
 #include <linux/regulator/consumer.h>
 #include <sound/soc.h>
@@ -88,31 +89,88 @@
 #define TFA9874_DCDC_CTRL6_DCVOF_MSK	GENMASK(8,  3)
 #define TFA9874_DCDC_CTRL6_DCVOS_MSK	GENMASK(14, 9)
 
+struct tfa987x {
+	struct device *dev;
+	struct regmap *regmap;
+	unsigned int rev;
+	u32 channel_index;
+	struct mutex lock;
+	bool enabled;
+	bool stream_muted;
+};
+
+static void tfa987x_update_mute(struct tfa987x *tfa987x)
+{
+	unsigned int val = (tfa987x->enabled && !tfa987x->stream_muted) ?
+			   TFA987X_SYS_CTRL0_AMPE_MSK : 0;
+
+	regmap_update_bits(tfa987x->regmap, TFA987X_SYS_CTRL0,
+			   TFA987X_SYS_CTRL0_AMPE_MSK, val);
+}
+
 static int tfa987x_digital_mute(struct snd_soc_dai *codec_dai, int mute, int stream)
 {
 	struct snd_soc_component *component = codec_dai->component;
-	int val = mute ? 0 : TFA987X_SYS_CTRL0_AMPE_MSK;
+	struct tfa987x *tfa987x = snd_soc_component_get_drvdata(component);
 
 	if (stream != SNDRV_PCM_STREAM_PLAYBACK)
 		return 0;
 
-	snd_soc_component_update_bits(component, TFA987X_SYS_CTRL0,
-				      TFA987X_SYS_CTRL0_AMPE_MSK, val);
+	mutex_lock(&tfa987x->lock);
+	tfa987x->stream_muted = !!mute;
+	tfa987x_update_mute(tfa987x);
+	mutex_unlock(&tfa987x->lock);
 
 	return 0;
 }
 
+static int tfa987x_playback_switch_put(struct snd_kcontrol *kcontrol,
+				       struct snd_ctl_elem_value *ucontrol)
+{
+	struct snd_soc_dapm_context *dapm = snd_soc_dapm_kcontrol_to_dapm(kcontrol);
+	struct snd_soc_component *component = snd_soc_dapm_to_component(dapm);
+	struct tfa987x *tfa987x = snd_soc_component_get_drvdata(component);
+	bool enabled = !!ucontrol->value.integer.value[0];
+	int ret;
+
+	mutex_lock(&tfa987x->lock);
+	tfa987x->enabled = enabled;
+	if (!enabled)
+		tfa987x_update_mute(tfa987x);
+	mutex_unlock(&tfa987x->lock);
+
+	ret = snd_soc_dapm_put_volsw(kcontrol, ucontrol);
+
+	if (enabled) {
+		mutex_lock(&tfa987x->lock);
+		tfa987x_update_mute(tfa987x);
+		mutex_unlock(&tfa987x->lock);
+	}
+
+	return ret;
+}
+
+static const struct snd_kcontrol_new tfa987x_playback_switch =
+	SOC_SINGLE_EXT("Switch", TFA987X_TDM_CFG3, 0, 1, 0,
+		       snd_soc_dapm_get_volsw, tfa987x_playback_switch_put);
+
 static const struct snd_soc_dapm_widget tfa987x_dapm_widgets[] = {
 	SND_SOC_DAPM_OUTPUT("Speaker"),
 	SND_SOC_DAPM_OUT_DRV_E("PWUP", TFA987X_SYS_CTRL0, 0, 1, NULL, 0, NULL, 0),
+	SND_SOC_DAPM_SWITCH("Playback", SND_SOC_NOPM, 0, 0,
+			    &tfa987x_playback_switch),
 };
 
 static const struct snd_soc_dapm_route tfa987x_dapm_routes[] = {
-	{"PWUP", NULL, "HiFi Playback"},
+	{"Playback", "Switch", "HiFi Playback"},
+	{"PWUP", NULL, "Playback"},
 	{"Speaker", NULL, "PWUP"},
 };
 
+static int tfa987x_component_probe(struct snd_soc_component *component);
+
 static const struct snd_soc_component_driver tfa987x_component = {
+	.probe			= tfa987x_component_probe,
 	.dapm_widgets		= tfa987x_dapm_widgets,
 	.num_dapm_widgets	= ARRAY_SIZE(tfa987x_dapm_widgets),
 	.dapm_routes		= tfa987x_dapm_routes,
@@ -220,14 +278,89 @@ static bool tfa987x_setup_dcdc(struct device *dev, struct regmap *rmap, u16 rev)
 	return true;
 }
 
+static int tfa987x_component_probe(struct snd_soc_component *component)
+{
+	struct tfa987x *tfa987x = snd_soc_component_get_drvdata(component);
+	struct device *dev = tfa987x->dev;
+	struct regmap *rmap = tfa987x->regmap;
+	unsigned int rev = tfa987x->rev;
+
+	/*
+	 * Run soft reset and register initialization during component probe
+	 * rather than i2c_probe() so a sibling amplifier's reset-gpio pulse
+	 * cannot reset this chip's TDM/DCDC configuration when reset lines
+	 * are shared on the board.
+	 */
+	regmap_write(rmap, TFA987X_SYS_CTRL0, TFA987X_SYS_CTRL0_I2CR_MSK);
+
+	/* Setup DC-DC Converter if we have configuration */
+	regmap_update_bits(rmap, TFA987X_SYS_CTRL0, TFA987X_SYS_CTRL0_DCDC_MSK,
+			   FIELD_PREP(TFA987X_SYS_CTRL0_DCDC_MSK,
+				      (u16)tfa987x_setup_dcdc(dev, rmap, rev)));
+
+	/* Disable DPSA */
+	regmap_update_bits(rmap, TFA987X_AUDIO_CTRL,
+			   TFA987X_AUDIO_CTRL_DPSA_MSK, 0);
+
+	/* Setup TDM 16 bit 1 slot config */
+	regmap_update_bits(rmap, TFA987X_TDM_CFG0,
+			   TFA987X_TDM_CFG0_FSBCLKS_MSK,
+			   FIELD_PREP(TFA987X_TDM_CFG0_FSBCLKS_MSK, 0));
+	regmap_update_bits(rmap, TFA987X_TDM_CFG1,
+			   TFA987X_TDM_CFG1_NSLOTS_MSK |
+			   TFA987X_TDM_CFG1_SLOTBITS_MSK,
+			   FIELD_PREP(TFA987X_TDM_CFG1_NSLOTS_MSK, 1) |
+			   FIELD_PREP(TFA987X_TDM_CFG1_SLOTBITS_MSK, 15));
+	regmap_update_bits(rmap, TFA987X_TDM_CFG2,
+			   TFA987X_TDM_CFG2_SWIDTH_MSK,
+			   FIELD_PREP(TFA987X_TDM_CFG2_SWIDTH_MSK, 15));
+
+	/* No current/voltage sense over TDM */
+	regmap_update_bits(rmap, TFA987X_TDM_CFG3,
+			   TFA987X_TDM_CFG3_SPKE_MSK |
+			   TFA987X_TDM_CFG3_DCE_MSK |
+			   TFA987X_TDM_CFG3_CSE_MSK |
+			   TFA987X_TDM_CFG3_VSE_MSK,
+			   TFA987X_TDM_CFG3_SPKE_MSK);
+	regmap_update_bits(rmap, TFA987X_TDM_CFG6,
+			   TFA987X_TDM_CFG6_SPKS_MSK,
+			   FIELD_PREP(TFA987X_TDM_CFG6_SPKS_MSK, tfa987x->channel_index));
+
+	if ((rev & 0xff) == 0x72)
+		regmap_update_bits(rmap, TFA987X_MODE1_DET1,
+				   TFA987X_MODE1_DET1_LPM1MODE_MSK,
+				   FIELD_PREP(TFA987X_MODE1_DET1_LPM1MODE_MSK, 1));
+
+	/* Turn on this thing */
+	regmap_update_bits(rmap, TFA987X_SYS_CTRL0,
+			   TFA987X_SYS_CTRL0_PWDN_MSK, 0);
+
+	regmap_update_bits(rmap, TFA987X_SYS_CTRL1,
+			   TFA987X_SYS_CTRL1_MANSCONF_MSK,
+			   TFA987X_SYS_CTRL1_MANSCONF_MSK);
+
+	mutex_lock(&tfa987x->lock);
+	tfa987x->enabled = true;
+	tfa987x->stream_muted = true;
+	tfa987x_update_mute(tfa987x);
+	mutex_unlock(&tfa987x->lock);
+
+	return 0;
+}
+
 static int tfa987x_i2c_probe(struct i2c_client *i2c)
 {
 	struct device *dev = &i2c->dev;
+	struct tfa987x *tfa987x;
 	struct gpio_desc *reset_gpio;
 	struct regmap *rmap;
 	unsigned int rev;
 	u32 channel_index = 0;
 	int ret;
+
+	tfa987x = devm_kzalloc(dev, sizeof(*tfa987x), GFP_KERNEL);
+	if (!tfa987x)
+		return -ENOMEM;
 
 	ret = devm_regulator_get_enable_optional(dev, "vddd");
 	if (ret < 0 && ret != -ENODEV)
@@ -268,54 +401,14 @@ static int tfa987x_i2c_probe(struct i2c_client *i2c)
 
 	of_property_read_u32(dev->of_node, "sound-channel", &channel_index);
 
-	/* Perform soft reset */
-	regmap_write(rmap, TFA987X_SYS_CTRL0, TFA987X_SYS_CTRL0_I2CR_MSK);
-
-	/* Setup DC-DC Converter if we have configuration */
-	regmap_update_bits(rmap, TFA987X_SYS_CTRL0, TFA987X_SYS_CTRL0_DCDC_MSK,
-			   FIELD_PREP(TFA987X_SYS_CTRL0_DCDC_MSK,
-				      (u16)tfa987x_setup_dcdc(dev, rmap, rev)));
-
-	/* Disable DPSA */
-	regmap_update_bits(rmap, TFA987X_AUDIO_CTRL,
-			   TFA987X_AUDIO_CTRL_DPSA_MSK, 0);
-
-	/* Setup TDM 16 bit 1 slot config */
-	regmap_update_bits(rmap, TFA987X_TDM_CFG0,
-			   TFA987X_TDM_CFG0_FSBCLKS_MSK,
-			   FIELD_PREP(TFA987X_TDM_CFG0_FSBCLKS_MSK, 0));
-	regmap_update_bits(rmap, TFA987X_TDM_CFG1,
-			   TFA987X_TDM_CFG1_NSLOTS_MSK |
-			   TFA987X_TDM_CFG1_SLOTBITS_MSK,
-			   FIELD_PREP(TFA987X_TDM_CFG1_NSLOTS_MSK, 1) |
-			   FIELD_PREP(TFA987X_TDM_CFG1_SLOTBITS_MSK, 15));
-	regmap_update_bits(rmap, TFA987X_TDM_CFG2,
-			   TFA987X_TDM_CFG2_SWIDTH_MSK,
-			   FIELD_PREP(TFA987X_TDM_CFG2_SWIDTH_MSK, 15));
-
-	/* No current/voltage sense over TDM */
-	regmap_update_bits(rmap, TFA987X_TDM_CFG3,
-			   TFA987X_TDM_CFG3_SPKE_MSK |
-			   TFA987X_TDM_CFG3_DCE_MSK |
-			   TFA987X_TDM_CFG3_CSE_MSK |
-			   TFA987X_TDM_CFG3_VSE_MSK,
-			   TFA987X_TDM_CFG3_SPKE_MSK);
-	regmap_update_bits(rmap, TFA987X_TDM_CFG6,
-			   TFA987X_TDM_CFG6_SPKS_MSK,
-			   FIELD_PREP(TFA987X_TDM_CFG6_SPKS_MSK, channel_index));
-
-	if ((rev & 0xff) == 0x72)
-		regmap_update_bits(rmap, TFA987X_MODE1_DET1,
-				   TFA987X_MODE1_DET1_LPM1MODE_MSK,
-				   FIELD_PREP(TFA987X_MODE1_DET1_LPM1MODE_MSK, 1));
-
-	/* Turn on this thing */
-	regmap_update_bits(rmap, TFA987X_SYS_CTRL0,
-			   TFA987X_SYS_CTRL0_PWDN_MSK, 0);
-
-	regmap_update_bits(rmap, TFA987X_SYS_CTRL1,
-			   TFA987X_SYS_CTRL1_MANSCONF_MSK,
-			   TFA987X_SYS_CTRL1_MANSCONF_MSK);
+	tfa987x->dev = dev;
+	tfa987x->regmap = rmap;
+	tfa987x->rev = rev;
+	tfa987x->channel_index = channel_index;
+	tfa987x->enabled = true;
+	tfa987x->stream_muted = true;
+	mutex_init(&tfa987x->lock);
+	dev_set_drvdata(dev, tfa987x);
 
 	return devm_snd_soc_register_component(dev, &tfa987x_component,
 					       &tfa987x_dai, 1);
