@@ -13,7 +13,7 @@
 
 ✅ works · 🟡 partial · ⚪ not measured · 🔴 blocked
 
-Measured on `LE2123` (1 unit), kernel `7.3.8-g699c33af851f` (`2026-12-11`) through `7.3.8-g4a18492a8a8d` (commit `4a18492a8`, `2026-12-16`). Results do not transfer to other units or models.
+Measured on `LE2123` (1 unit), kernel `7.3.8-g699c33af851f` (`2026-12-11`) through `7.3.8-g48437573b218` (commit `48437573b`, `2026-12-16`). Results do not transfer to other units or models.
 
 ## 🧱 Core
 
@@ -57,7 +57,7 @@ Measured on `LE2123` (1 unit), kernel `7.3.8-g699c33af851f` (`2026-12-11`) throu
 | ✅ | Rear monochrome camera | GalaxyCore GC02M1B 2 MP: `1600x1200` raw capture (`10b71d0a4`, `2026-12-12`) | |
 | ✅ | Front camera | Sony IMX471 16 MP: `1928x1088` raw capture (`10b71d0a4`, `2026-12-12`) | |
 | 🔴 | Camera OIS | Closed firmware (LC898128/LC898124), unimplemented | [#161](https://github.com/omnipha/linux-qualcomm-sm8350/issues/161) |
-| ⚪ | Flash, torch | No device-tree node, not measured | [#162](https://github.com/omnipha/linux-qualcomm-sm8350/issues/162) |
+| ✅ | Flash, torch | PM8350C `0xee00` (`white:flash-0`/`1`), `lemonadep-torch`, `500 mA`/ch regmap, USB `+656 mA`, IMX789 `+6.4 DN` (`7.3.8-g48437573b218`, `48437573b`, `2026-12-16`) | Flash strobe & `v4l2-flash` sensor link untested |
 | ✅ | Sensors | SLPI `running`, accel/ALS/proximity/compass streaming (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | [#163](https://github.com/omnipha/linux-qualcomm-sm8350/issues/163) motion stimulus; [#164](https://github.com/omnipha/linux-qualcomm-sm8350/issues/164) proximity NEAR |
 | 🟡 | Fingerprint | `/dev/goodix_fp` + `/dev/tee0` (`2026-12-13`); QSEECOM TA capture + HBM (`d4536af02`, `2026-12-12`) | [#158](https://github.com/omnipha/linux-qualcomm-sm8350/issues/158) physical fingerprint enroll / match |
 | 🟡 | Hall sensors | IST8801 `hall-up`/`hall-down` live readings (`2026-12-13`); threshold IRQs (`6fa5d37e0`, `2026-12-12`) | [#159](https://github.com/omnipha/linux-qualcomm-sm8350/issues/159) physical hall slider movement |
