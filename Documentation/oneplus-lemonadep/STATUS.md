@@ -61,7 +61,7 @@ Measured on `LE2123` (1 unit), kernel `7.3.8-g699c33af851f` (`2026-12-11`) throu
 | 🔴 | Camera OIS | Closed firmware (LC898128/LC898124), unimplemented | [#161](https://github.com/omnipha/linux-qualcomm-sm8350/issues/161) |
 | ✅ | Flash, torch | PM8350C `0xee00` (`white:flash-0`/`1`), `lemonadep-torch`, `500 mA`/ch regmap, USB `+656 mA`, IMX789 `+6.4 DN` (`7.3.8-g48437573b218`, `48437573b`, `2026-12-16`) | Flash strobe & `v4l2-flash` sensor link untested |
 | ✅ | Sensors | SLPI `running`, accel/ALS/proximity/compass streaming (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | [#163](https://github.com/omnipha/linux-qualcomm-sm8350/issues/163) motion stimulus; [#164](https://github.com/omnipha/linux-qualcomm-sm8350/issues/164) proximity NEAR |
-| 🟡 | Fingerprint | `/dev/goodix_fp` + `/dev/tee0` (`2026-12-13`); QSEECOM TA capture + HBM (`d4536af02`, `2026-12-12`) | [#158](https://github.com/omnipha/linux-qualcomm-sm8350/issues/158) physical fingerprint enroll / match |
+| 🟡 | Fingerprint | `/dev/goodix_fp` + `/dev/tee0` (`impl_id=5`), QSEECOM TA `goodixfp` (`chip_type=0x9` `224x192` `rev=0x1231`) + `sensor_capture_img` + HBM (`7.3.8-gb226179cb49c`, `b226179cb`, `2026-12-16`) | [#158](https://github.com/omnipha/linux-qualcomm-sm8350/issues/158) physical fingerprint enroll / match |
 | 🟡 | Hall sensors | IST8801 `hall-up`/`hall-down` live readings (`2026-12-13`); threshold IRQs (`6fa5d37e0`, `2026-12-12`) | [#159](https://github.com/omnipha/linux-qualcomm-sm8350/issues/159) physical hall slider movement |
 | ✅ | Battery, charger | `bq28z610-0` + `qcom-battmgr` USB/WLS, UPower clean (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | [#160](https://github.com/omnipha/linux-qualcomm-sm8350/issues/160) wireless pad charging test |
 
