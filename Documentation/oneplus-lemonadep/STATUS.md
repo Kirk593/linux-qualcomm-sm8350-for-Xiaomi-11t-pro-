@@ -22,7 +22,7 @@ Measured on `LE2123` (1 unit), kernel `7.3.8-g699c33af851f` (`2026-12-11`) throu
 | ✅ | Boot, storage | Flashed `boot_b` + `vendor_boot_b`, effective-cmdline `root=` gate + `vbmeta_b` slot & mandatory `boot`/`vendor_boot` readback verify, UFS 6 LUNs (`7.3.8-g4a18492a8a8d`, `4a18492a8`, `2026-12-16`) | `qbootctl` lacks cmdline `slot_suffix` (resolved via `vbmeta.device` PARTUUID) |
 | ✅ | Fastboot return | Automatic: panic (`8.1 s`), watchdog (`42.2 s`), broken boot (`15.1 s`, `699c33af851f`, `2026-12-11`) | Hardware watchdog not exposed (TZ-owned) |
 | 🟡 | Thermal, cpufreq | 35 zones (29 TSENS, `bq28z610-0`, 5 PMIC), 3 cpufreq policies (`7.3.8-g44b3aa6a1f37`, `44b3aa6a1`, `2026-12-13`); 6 s burn (`2026-12-11`) | Sustained load |
-| 🟡 | Stability | `4.5 h` uptime (`411b3e933`); `devices_deferred` empty, `0` failed units, taint `0`, `0` softlockup/hung-task/WARNINGs (`7.3.8-g4a18492a8a8d`, `4a18492a8`, `2026-12-16`) | Long soak; [#37](https://github.com/omnipha/linux-qualcomm-sm8350/issues/37) SoC reset cause unknown |
+| 🟡 | Stability | `4.5 h` uptime (`411b3e933`); `devices_deferred` empty, `0` failed units, taint `0`, `0` softlockup/hung-task/WARNINGs (`7.3.8-g4a18492a8a8d`, `4a18492a8`, `2026-12-16`) | Long soak [#148](https://github.com/omnipha/linux-qualcomm-sm8350/issues/148); [#37](https://github.com/omnipha/linux-qualcomm-sm8350/issues/37) SoC reset cause unknown |
 | ✅ | Persistent rootfs | Debian ext4 on `sda21`/`sda20`, `root=PARTLABEL=linux` cmdline verified, `deck`/`keel`/`rudder` (`7.3.8-g0f1db471d10a`, `0f1db471d`, `2026-12-14`) | |
 
 ## 🖥️ Display and input
@@ -30,32 +30,38 @@ Measured on `LE2123` (1 unit), kernel `7.3.8-g699c33af851f` (`2026-12-11`) throu
 | | Area | State | Open |
 |---|---|---|---|
 | ✅ | Display | 1080×2412 @ 120 Hz, `msm` DRM/DPU/DSI/vblank, MIPI DCS (`rddisbv` `16..4095`), `deck` `grim` capture (`a19083cba`); `0` `no encoder found for crtc`, `crtc-0/state` `0` `WARN_ON` (`7.3.8-g4a18492a8a8d`, `4a18492a8`, `2026-12-16`) | Compositor capture and panel state; no camera on the panel |
-| 🟡 | Touch | Synaptics TCM `s3908`: config parsed, `REPORT_TOUCH` enabled, `event2`; no `256` vs `132` B warning (`7.3.8-ga748c6836225`, `a748c6836`, `2026-12-13`) | Real finger tap untested |
+| 🟡 | Touch | Synaptics TCM `s3908`: config parsed, `REPORT_TOUCH` enabled, `event2`; no `256` vs `132` B warning (`7.3.8-ga748c6836225`, `a748c6836`, `2026-12-13`) | [#149](https://github.com/omnipha/linux-qualcomm-sm8350/issues/149) real finger tap untested |
 | ✅ | GPU | Adreno 660, `freedreno` GLES 3.2 (`115.4 FPS`), devfreq `315–840 MHz` (`2181d8cd1`, `2026-12-11`) | |
 | ✅ | Haptics | AW8697 `/dev/input/event5` (`2026-12-13`); `FF_RUMBLE` ioctl (`9fc283da1`, `2026-12-12`) | |
-| 🟡 | Keys | Power, volume up/down input devices registered (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | Physical key press |
+| 🟡 | Keys | Power, volume up/down input devices registered (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | [#150](https://github.com/omnipha/linux-qualcomm-sm8350/issues/150) physical key press |
 
 ## 📡 Connectivity
 
 | | Area | State | Open |
 |---|---|---|---|
 | ✅ | Wi-Fi | WCN6855 5 GHz Wi-Fi 6 (`-67 dBm`, `576/1153 Mbps`), DHCP, `deck` `nl80211` (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | |
-| ✅ | Bluetooth | `hci0` `UP RUNNING`, BT `5.2` (`2026-12-13`); 76-device scan (`b5b9b9080`, `2026-12-12`) | Pairing, audio |
-| 🟡 | USB | DWC3 host/gadget, Type-C/UCSI PD 3.0 (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | USB 5 Gbps wire test (USB 2 cable only) |
-| 🟡 | Modem | MPSS `running`, `rmnet_ipa0` `UP`, QMI DMS/NAS (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | SIM card / data call |
-| 🟡 | GPS | QMI LOC `standalone` (`2026-12-13`); 1 Hz NMEA indoors (`c8b3ae65917e`, `2026-12-11`) | Outdoor GPS fix |
-| 🟡 | NFC | SN100T `nfc0` present (`2026-12-13`); NCI genetlink commands (`9fc283da1`, `2026-12-12`) | Physical NFC tag test |
+| ✅ | Bluetooth | `hci0` `UP RUNNING`, BT `5.2` (`2026-12-13`); 76-device scan (`b5b9b9080`, `2026-12-12`) | [#151](https://github.com/omnipha/linux-qualcomm-sm8350/issues/151) pairing, audio |
+| 🟡 | USB | DWC3 host/gadget, Type-C/UCSI PD 3.0 (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | [#152](https://github.com/omnipha/linux-qualcomm-sm8350/issues/152) USB 5 Gbps wire test (USB 2 cable only) |
+| 🟡 | Modem | MPSS `running`, `rmnet_ipa0` `UP`, QMI DMS/NAS (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | [#153](https://github.com/omnipha/linux-qualcomm-sm8350/issues/153) SIM card / data call |
+| 🟡 | GPS | QMI LOC `standalone` (`2026-12-13`); 1 Hz NMEA indoors (`c8b3ae65917e`, `2026-12-11`) | [#154](https://github.com/omnipha/linux-qualcomm-sm8350/issues/154) outdoor GPS fix |
+| 🟡 | NFC | SN100T `nfc0` present (`2026-12-13`); NCI genetlink commands (`9fc283da1`, `2026-12-12`) | [#155](https://github.com/omnipha/linux-qualcomm-sm8350/issues/155) physical NFC tag test |
 
 ## 🔊 Media and sensors
 
 | | Area | State | Open |
 |---|---|---|---|
-| 🟡 | Audio | ALSA `card 0`, `event6` (`2026-12-13`); playback, dual-DMIC, UCM2 (`8f9061973`, `2026-12-12`) | Physical headset plug-in |
-| ✅ | Cameras | `/dev/media0` 57 nodes (`2026-12-13`); all 5 sensors raw capture, 3 VCMs (`10b71d0a4`, `2026-12-12`) | OIS (closed firmware) |
-| ✅ | Sensors | SLPI `running`, accel/ALS/proximity/compass streaming (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | |
-| 🟡 | Fingerprint | `/dev/goodix_fp` + `/dev/tee0` (`2026-12-13`); QSEECOM TA capture + HBM (`d4536af02`, `2026-12-12`) | Physical fingerprint enroll / match |
-| 🟡 | Hall sensors | IST8801 `hall-up`/`hall-down` live readings (`2026-12-13`); threshold IRQs (`6fa5d37e0`, `2026-12-12`) | Physical hall slider movement |
-| ✅ | Battery, charger | `bq28z610-0` + `qcom-battmgr` USB/WLS, UPower clean (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | Wireless pad charging test |
+| 🟡 | Audio | ALSA `card 0`, `event6` (`2026-12-13`); playback, dual-DMIC, UCM2 (`8f9061973`, `2026-12-12`) | [#156](https://github.com/omnipha/linux-qualcomm-sm8350/issues/156) physical headset plug-in; [#157](https://github.com/omnipha/linux-qualcomm-sm8350/issues/157) earpiece amplifier mute |
+| ✅ | Rear main camera | Sony IMX789 48 MP: `4000x3008` and `2176x1224` raw capture at `30 fps`, autofocus sweep (`10b71d0a4`, `2026-12-12`) | OIS [#161](https://github.com/omnipha/linux-qualcomm-sm8350/issues/161) |
+| ✅ | Rear ultrawide camera | Sony IMX766 50 MP: `4096x3072` raw capture at `30 fps`, autofocus sweep (`10b71d0a4`, `2026-12-12`) | OIS [#161](https://github.com/omnipha/linux-qualcomm-sm8350/issues/161) |
+| ✅ | Rear telephoto camera | OmniVision OV08A10 8 MP: `3264x2448` raw capture at `30 fps`, autofocus sweep (`10b71d0a4`, `2026-12-12`) | |
+| ✅ | Rear monochrome camera | GalaxyCore GC02M1B 2 MP: `1600x1200` raw capture (`10b71d0a4`, `2026-12-12`) | |
+| ✅ | Front camera | Sony IMX471 16 MP: `1928x1088` raw capture (`10b71d0a4`, `2026-12-12`) | |
+| 🔴 | Camera OIS | Closed firmware (LC898128/LC898124), unimplemented | [#161](https://github.com/omnipha/linux-qualcomm-sm8350/issues/161) |
+| ⚪ | Flash, torch | No device-tree node, not measured | [#162](https://github.com/omnipha/linux-qualcomm-sm8350/issues/162) |
+| ✅ | Sensors | SLPI `running`, accel/ALS/proximity/compass streaming (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | [#163](https://github.com/omnipha/linux-qualcomm-sm8350/issues/163) motion stimulus; [#164](https://github.com/omnipha/linux-qualcomm-sm8350/issues/164) proximity NEAR |
+| 🟡 | Fingerprint | `/dev/goodix_fp` + `/dev/tee0` (`2026-12-13`); QSEECOM TA capture + HBM (`d4536af02`, `2026-12-12`) | [#158](https://github.com/omnipha/linux-qualcomm-sm8350/issues/158) physical fingerprint enroll / match |
+| 🟡 | Hall sensors | IST8801 `hall-up`/`hall-down` live readings (`2026-12-13`); threshold IRQs (`6fa5d37e0`, `2026-12-12`) | [#159](https://github.com/omnipha/linux-qualcomm-sm8350/issues/159) physical hall slider movement |
+| ✅ | Battery, charger | `bq28z610-0` + `qcom-battmgr` USB/WLS, UPower clean (`7.3.8-gf967916dca32-dirty`, `411b3e933`, `2026-12-13`) | [#160](https://github.com/omnipha/linux-qualcomm-sm8350/issues/160) wireless pad charging test |
 
 ## 🔗 Evidence
 
