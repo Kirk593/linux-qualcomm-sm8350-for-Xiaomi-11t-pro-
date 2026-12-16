@@ -100,6 +100,13 @@ SUBSYSTEM=="leds", KERNEL=="*:flash*|*:torch*", RUN+="/usr/bin/chgrp video /sys%
 EOF
 chmod 0644 "${ROOT}/etc/udev/rules.d/90-lemonadep-torch.rules"
 
+cat > "${ROOT}/etc/udev/rules.d/81-lemonadep-iio-sensor-proxy.rules" <<'EOF'
+# Debian's 80-iio-sensor-proxy.rules enables only ssc-light and ssc-compass on fastrpc-sdsp*;
+# expose SLPI accelerometer and proximity to iio-sensor-proxy as well (#163, #164).
+SUBSYSTEM=="misc", KERNEL=="fastrpc-sdsp*", ENV{IIO_SENSOR_PROXY_TYPE}+="ssc-accel ssc-proximity"
+EOF
+chmod 0644 "${ROOT}/etc/udev/rules.d/81-lemonadep-iio-sensor-proxy.rules"
+
 cat > "${ROOT}/etc/modprobe.d/lemonadep-remoteproc.conf" <<'EOF'
 # Serialize Qualcomm ADSP/MPSS/SLPI remoteproc startup via lemonadep-remoteproc.service
 # after USB gadget, SSH, WLAN, pd-mapper, tqftpserv, and rmtfs are ready (#29).
