@@ -107,6 +107,12 @@ SUBSYSTEM=="misc", KERNEL=="fastrpc-sdsp*", ENV{IIO_SENSOR_PROXY_TYPE}+="ssc-acc
 EOF
 chmod 0644 "${ROOT}/etc/udev/rules.d/81-lemonadep-iio-sensor-proxy.rules"
 
+cat > "${ROOT}/etc/udev/rules.d/90-lemonadep-dma-heap.rules" <<'EOF'
+# Allow members of the 'video' group (and libcamera SoftISP) to allocate from /dev/dma_heap/system (#167).
+SUBSYSTEM=="dma_heap", KERNEL=="system", GROUP="video", MODE="0660"
+EOF
+chmod 0644 "${ROOT}/etc/udev/rules.d/90-lemonadep-dma-heap.rules"
+
 cat > "${ROOT}/etc/modprobe.d/lemonadep-remoteproc.conf" <<'EOF'
 # Serialize Qualcomm ADSP/MPSS/SLPI remoteproc startup via lemonadep-remoteproc.service
 # after USB gadget, SSH, WLAN, pd-mapper, tqftpserv, and rmtfs are ready (#29).
@@ -122,6 +128,9 @@ chmod 0644 "${ROOT}/etc/systemd/system.conf.d/99-lemonadep-timeout.conf" \
 
 printf 'pci-pwrctrl-pwrseq\nath11k_pci\nhci_uart\n' > "${ROOT}/etc/modules-load.d/lemonadep-wifi-bt.conf"
 chmod 0644 "${ROOT}/etc/modules-load.d/lemonadep-wifi-bt.conf"
+
+printf 'system_heap\ncma_heap\n' > "${ROOT}/etc/modules-load.d/lemonadep-dma-heap.conf"
+chmod 0644 "${ROOT}/etc/modules-load.d/lemonadep-dma-heap.conf"
 
 # Upstream kernels trust upstream regulatory.db keys (CONFIG_CFG80211_USE_KERNEL_REGDB_KEYS=y).
 if [ -f "${ROOT}/lib/firmware/regulatory.db-upstream" ] && command -v update-alternatives >/dev/null 2>&1; then
