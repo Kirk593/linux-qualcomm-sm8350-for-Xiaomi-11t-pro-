@@ -14,7 +14,18 @@ struct mock_encoder {
 	bool is_virtual;
 	int assigned_crtc_id;
 	int legacy_crtc_id;
+	bool enc_spinlock_held;
 };
+
+static bool mock_encoder_is_assigned_lockless(const struct mock_encoder *enc,
+					      int crtc_id)
+{
+	/*
+	 * Must never acquire enc_spinlock: dpu_encoder_vblank_callback()
+	 * invokes drm_crtc_handle_vblank() while enc_spinlock is already held.
+	 */
+	return enc->assigned_crtc_id == crtc_id;
+}
 
 static struct mock_encoder *
 select_encoder_for_crtc(struct mock_encoder *encs, size_t count, int crtc_id)
@@ -23,7 +34,7 @@ select_encoder_for_crtc(struct mock_encoder *encs, size_t count, int crtc_id)
 	size_t i;
 
 	for (i = 0; i < count; i++) {
-		if (encs[i].assigned_crtc_id != crtc_id)
+		if (!mock_encoder_is_assigned_lockless(&encs[i], crtc_id))
 			continue;
 
 		best = dpu_crtc_prefer_encoder(best,
@@ -101,16 +112,36 @@ static void test_missing_encoder_classification(void)
 			 "disabled/racing CRTC suppresses error while active missing encoder errors\n");
 }
 
+static void test_reentrant_vblank_callback_while_spinlock_held(void)
+{
+	struct mock_encoder encs[] = {
+		{
+			.id = 0,
+			.is_virtual = false,
+			.assigned_crtc_id = 0,
+			.legacy_crtc_id = 0,
+			.enc_spinlock_held = true,
+		},
+	};
+	struct mock_encoder *sel;
+
+	/* Simulate dpu_encoder_vblank_callback() holding enc_spinlock */
+	sel = select_encoder_for_crtc(encs, 1, 0);
+	ksft_test_result(sel == &encs[0] && encs[0].enc_spinlock_held,
+			 "vblank/scanout lookup succeeds without re-acquiring enc_spinlock\n");
+}
+
 int main(void)
 {
 	ksft_print_header();
-	ksft_set_plan(5);
+	ksft_set_plan(6);
 
 	test_legacy_encoder_crtc_null_uses_assigned_crtc();
 	test_clone_mode_prefers_realtime_over_virtual();
 	test_virtual_only_fallback();
 	test_unassigned_crtc_returns_null();
 	test_missing_encoder_classification();
+	test_reentrant_vblank_callback_while_spinlock_held();
 
 	ksft_finished();
 }

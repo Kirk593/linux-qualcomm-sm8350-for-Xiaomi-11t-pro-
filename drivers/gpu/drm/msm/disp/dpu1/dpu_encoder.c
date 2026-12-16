@@ -1517,7 +1517,7 @@ void dpu_encoder_assign_crtc(struct drm_encoder *drm_enc, struct drm_crtc *crtc)
 	spin_lock_irqsave(&dpu_enc->enc_spinlock, lock_flags);
 	/* crtc should always be cleared before re-assigning */
 	WARN_ON(crtc && dpu_enc->crtc);
-	dpu_enc->crtc = crtc;
+	WRITE_ONCE(dpu_enc->crtc, crtc);
 	spin_unlock_irqrestore(&dpu_enc->enc_spinlock, lock_flags);
 }
 
@@ -1525,24 +1525,23 @@ void dpu_encoder_assign_crtc(struct drm_encoder *drm_enc, struct drm_crtc *crtc)
  * dpu_encoder_is_assigned_to_crtc - Check if encoder is assigned to crtc
  * @drm_enc:	encoder pointer
  * @crtc:	crtc pointer
+ *
+ * Lockless check paired with WRITE_ONCE() in dpu_encoder_assign_crtc().
+ * Do not acquire enc_spinlock here: vblank/scanout callbacks can run under
+ * dev->vblank_time_lock and also from dpu_encoder_vblank_callback() while
+ * enc_spinlock is already held.
  */
 bool dpu_encoder_is_assigned_to_crtc(struct drm_encoder *drm_enc,
 				     struct drm_crtc *crtc)
 {
 	struct dpu_encoder_virt *dpu_enc;
-	unsigned long lock_flags;
-	bool assigned;
 
 	if (!drm_enc || !crtc)
 		return false;
 
 	dpu_enc = to_dpu_encoder_virt(drm_enc);
 
-	spin_lock_irqsave(&dpu_enc->enc_spinlock, lock_flags);
-	assigned = (dpu_enc->crtc == crtc);
-	spin_unlock_irqrestore(&dpu_enc->enc_spinlock, lock_flags);
-
-	return assigned;
+	return READ_ONCE(dpu_enc->crtc) == crtc;
 }
 
 /**
