@@ -19,7 +19,7 @@ Measured on `LE2123` (1 unit), kernel `7.3.8-g699c33af851f` (`2026-12-11`) throu
 
 | | Area | State | Open |
 |---|---|---|---|
-| ✅ | Boot, storage | Flashed `boot_b` + `vendor_boot_b`, effective-cmdline `root=` gate + `vbmeta_b` slot/readback verify, UFS 6 LUNs (`7.3.8-ga19083cba18c`, `a19083cba`, `2026-12-16`) | `qbootctl` lacks cmdline `slot_suffix` (resolved via `vbmeta.device` PARTUUID) |
+| ✅ | Boot, storage | Flashed `boot_b` + `vendor_boot_b`, effective-cmdline `root=` gate + `vbmeta_b` slot & mandatory `boot`/`vendor_boot` readback verify, UFS 6 LUNs (`7.3.8-ga19083cba18c`, `a19083cba`, `2026-12-16`) | `qbootctl` lacks cmdline `slot_suffix` (resolved via `vbmeta.device` PARTUUID) |
 | ✅ | Fastboot return | Automatic: panic (`8.1 s`), watchdog (`42.2 s`), broken boot (`15.1 s`, `699c33af851f`, `2026-12-11`) | Hardware watchdog not exposed (TZ-owned) |
 | 🟡 | Thermal, cpufreq | 35 zones (29 TSENS, `bq28z610-0`, 5 PMIC), 3 cpufreq policies (`7.3.8-g44b3aa6a1f37`, `44b3aa6a1`, `2026-12-13`); 6 s burn (`2026-12-11`) | Sustained load |
 | 🟡 | Stability | `4.5 h` uptime (`411b3e933`); `devices_deferred` empty, `0` failed units, taint `0`, `0` softlockup/hung-task warnings (`7.3.8-ga19083cba18c`, `a19083cba`, `2026-12-16`) | Long soak; [#37](https://github.com/omnipha/linux-qualcomm-sm8350/issues/37) SoC reset cause unknown |

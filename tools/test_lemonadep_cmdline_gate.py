@@ -2,9 +2,11 @@
 # SPDX-License-Identifier: BSD-3-Clause
 """Unit tests for tools/lemonadep_cmdline_gate.py and root= packaging defaults (#103)."""
 
+import contextlib
 import hashlib
 import importlib.machinery
 import importlib.util
+import io
 import os
 import shutil
 import struct
@@ -12,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 TOOLS_DIR = os.path.dirname(os.path.realpath(__file__))
 if TOOLS_DIR not in sys.path:
@@ -311,10 +314,12 @@ class EffectiveCmdlineImageTest(unittest.TestCase):
             part_boot_b = os.path.join(td, "part_boot_b")
             part_vboot_b = os.path.join(td, "part_vboot_b")
             shutil.copyfile(src_boot, part_boot_b)
-            # Simulate trailing UFS partition bytes beyond image length.
+            # Simulate trailing UFS partition bytes beyond image length on both partitions.
             with open(part_boot_b, "ab") as f:
                 f.write(b"\xff" * 4096)
             shutil.copyfile(src_vboot, part_vboot_b)
+            with open(part_vboot_b, "ab") as f:
+                f.write(b"\xff" * 8192)
 
             parts = {"boot_b": part_boot_b, "vendor_boot_b": part_vboot_b}
             res = mod.verify_slot_state(
@@ -324,6 +329,8 @@ class EffectiveCmdlineImageTest(unittest.TestCase):
             )
             self.assertEqual(res["slot"], "b")
             self.assertEqual(res["boot_sha"], boot_sha)
+            self.assertEqual(res["vboot_size"], os.path.getsize(src_vboot))
+            self.assertEqual(res["vboot_sha"], vboot_sha)
 
             with self.assertRaises(RuntimeError):
                 mod.verify_slot_state(
@@ -336,6 +343,128 @@ class EffectiveCmdlineImageTest(unittest.TestCase):
             # Fastboot-style partition replacement without touching /boot must fail verification.
             shutil.copyfile(alt_boot, part_boot_b)
             with self.assertRaises(RuntimeError):
+                mod.verify_slot_state(
+                    boot_dir=boot_dir,
+                    part_dev_resolver=parts.__getitem__,
+                    slot_detector=lambda: ("b", "test:vbmeta_b"),
+                )
+
+            # Boot-only manifest update with a new boot.img leaves vendor_boot.img intact and verifiable.
+            with open(alt_boot, "rb") as f:
+                alt_boot_sha = hashlib.sha256(f.read()).hexdigest()
+            mod.write_boot_manifest(boot_dir, alt_boot, alt_boot_sha)
+            with open(os.path.join(boot_dir, "vendor_boot.img"), "rb") as f:
+                self.assertEqual(hashlib.sha256(f.read()).hexdigest(), vboot_sha)
+            self.assertEqual(
+                mod.parse_sha256sums(os.path.join(boot_dir, "SHA256SUMS")),
+                {"boot.img": alt_boot_sha, "vendor_boot.img": vboot_sha},
+            )
+            res = mod.verify_slot_state(
+                boot_dir=boot_dir,
+                part_dev_resolver=parts.__getitem__,
+                slot_detector=lambda: ("b", "test:vbmeta_b"),
+            )
+            self.assertEqual(res["boot_sha"], alt_boot_sha)
+            self.assertEqual(res["vboot_sha"], vboot_sha)
+
+    def test_kernel_updater_verify_requires_vendor_boot_and_handles_trailing_bytes(self) -> None:
+        updater_path = os.path.join(TOOLS_DIR, "lemonadep-kernel-update")
+        loader = importlib.machinery.SourceFileLoader("lemonadep_kernel_update_v3", updater_path)
+        spec = importlib.util.spec_from_loader(loader.name, loader)
+        assert spec is not None
+        mod = importlib.util.module_from_spec(spec)
+        loader.exec_module(mod)
+
+        with tempfile.TemporaryDirectory() as td:
+            dtb_good = _build_minimal_dtb(td, "vb_good", GOOD_CMDLINE)
+            dtb_alt = _build_minimal_dtb(td, "vb_alt", GOOD_CMDLINE + " quiet")
+            src_boot = os.path.join(td, "boot.img")
+            src_vboot = os.path.join(td, "vendor_boot.img")
+            alt_vboot = os.path.join(td, "alt_vendor_boot.img")
+            _write_boot_v3(src_boot, GOOD_CMDLINE)
+            _write_vendor_boot_v3(src_vboot, dtb_good)
+            _write_vendor_boot_v3(alt_vboot, dtb_alt)
+
+            with open(src_boot, "rb") as f:
+                boot_sha = hashlib.sha256(f.read()).hexdigest()
+            with open(src_vboot, "rb") as f:
+                vboot_sha = hashlib.sha256(f.read()).hexdigest()
+
+            part_boot_b = os.path.join(td, "part_boot_b")
+            part_vboot_b = os.path.join(td, "part_vboot_b")
+            shutil.copyfile(src_boot, part_boot_b)
+            shutil.copyfile(src_vboot, part_vboot_b)
+            # Trailing bytes beyond image size on vendor_boot_b must not break verification.
+            with open(part_vboot_b, "ab") as f:
+                f.write(b"\x5a" * 16384)
+            parts = {"boot_b": part_boot_b, "vendor_boot_b": part_vboot_b}
+
+            boot_dir = os.path.join(td, "boot")
+            mod.write_boot_manifest(boot_dir, src_boot, boot_sha, vboot_img=src_vboot, vboot_sha=vboot_sha)
+
+            def run_cli_verify() -> tuple[int, str, str]:
+                out = io.StringIO()
+                err = io.StringIO()
+                with (
+                    mock.patch.object(mod, "detect_boot_slot", return_value=("b", "test:vbmeta_b")),
+                    mock.patch.object(mod, "find_part_dev", side_effect=parts.__getitem__),
+                    contextlib.redirect_stdout(out),
+                    contextlib.redirect_stderr(err),
+                ):
+                    rc = mod.main(["--verify", "--boot-dir", boot_dir])
+                return rc, out.getvalue(), err.getvalue()
+
+            rc, out, err = run_cli_verify()
+            self.assertEqual(rc, 0)
+            self.assertIn("VERIFY OK:", out)
+            self.assertIn(boot_sha, out)
+            self.assertIn(vboot_sha, out)
+            self.assertEqual(err, "")
+
+            # 1) Missing vendor_boot.img file while SHA256SUMS still lists it.
+            vboot_path = os.path.join(boot_dir, "vendor_boot.img")
+            os.unlink(vboot_path)
+            with self.assertRaisesRegex(RuntimeError, "Missing image"):
+                mod.verify_slot_state(
+                    boot_dir=boot_dir,
+                    part_dev_resolver=parts.__getitem__,
+                    slot_detector=lambda: ("b", "test:vbmeta_b"),
+                )
+            rc, _, err = run_cli_verify()
+            self.assertEqual(rc, 1)
+            self.assertIn("VERIFY FAILED:", err)
+
+            # 2) Missing vendor_boot.img entry in SHA256SUMS while file exists.
+            shutil.copyfile(src_vboot, vboot_path)
+            sums_path = os.path.join(boot_dir, "SHA256SUMS")
+            with open(sums_path, "w", encoding="utf-8") as f:
+                f.write(f"{boot_sha}  boot.img\n")
+            with self.assertRaisesRegex(RuntimeError, "missing vendor_boot.img entry"):
+                mod.verify_slot_state(
+                    boot_dir=boot_dir,
+                    part_dev_resolver=parts.__getitem__,
+                    slot_detector=lambda: ("b", "test:vbmeta_b"),
+                )
+            rc, _, err = run_cli_verify()
+            self.assertEqual(rc, 1)
+            self.assertIn("VERIFY FAILED:", err)
+
+            # 3) Both vendor_boot.img file and manifest entry absent (#144 reproducer).
+            os.unlink(vboot_path)
+            with self.assertRaisesRegex(RuntimeError, "missing vendor_boot.img entry"):
+                mod.verify_slot_state(
+                    boot_dir=boot_dir,
+                    part_dev_resolver=parts.__getitem__,
+                    slot_detector=lambda: ("b", "test:vbmeta_b"),
+                )
+            rc, _, err = run_cli_verify()
+            self.assertEqual(rc, 1)
+            self.assertIn("VERIFY FAILED:", err)
+
+            # 4) Restored manifest + image catches replaced vendor_boot_b partition.
+            mod.write_boot_manifest(boot_dir, src_boot, boot_sha, vboot_img=src_vboot, vboot_sha=vboot_sha)
+            shutil.copyfile(alt_vboot, part_vboot_b)
+            with self.assertRaisesRegex(RuntimeError, "SHA-256 mismatch"):
                 mod.verify_slot_state(
                     boot_dir=boot_dir,
                     part_dev_resolver=parts.__getitem__,

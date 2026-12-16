@@ -328,6 +328,8 @@ def write_boot_manifest(
     dst_vboot = os.path.join(boot_dir, "vendor_boot.img")
     if vboot_img:
         shutil.copyfile(vboot_img, dst_vboot)
+        if vboot_sha is None:
+            vboot_sha = sha256_file(dst_vboot)
     elif vboot_sha is None and os.path.isfile(dst_vboot):
         vboot_sha = sha256_file(dst_vboot)
     with open(os.path.join(boot_dir, "SHA256SUMS"), "w", encoding="utf-8") as sf:
@@ -336,14 +338,48 @@ def write_boot_manifest(
             sf.write(f"{vboot_sha}  vendor_boot.img\n")
 
 
+def _verify_partition_image(
+    boot_dir: str,
+    sums: dict[str, str],
+    sums_path: str,
+    img_name: str,
+    part_name: str,
+    part_dev_resolver,
+) -> tuple[str, int, str]:
+    """Verify manifest entry, image file hash, and raw partition readback."""
+    if img_name not in sums:
+        raise RuntimeError(f"{sums_path} missing {img_name} entry")
+    img_file = os.path.join(boot_dir, img_name)
+    if not os.path.isfile(img_file):
+        raise RuntimeError(f"Missing image: {img_file}")
+    img_size = os.path.getsize(img_file)
+    if img_size == 0:
+        raise RuntimeError(f"Empty image: {img_file}")
+    img_sha = sha256_file(img_file)
+    if img_sha != sums[img_name]:
+        raise RuntimeError(f"{img_file} SHA-256 mismatch: {img_sha} != {sums[img_name]}")
+    part_dev = part_dev_resolver(part_name)
+    part_sha = sha256_file(part_dev, limit=img_size)
+    if part_sha != img_sha:
+        raise RuntimeError(
+            f"{part_dev} ({part_name}, {img_size} B) SHA-256 mismatch vs {img_file}: "
+            f"{part_sha} != {img_sha}"
+        )
+    return part_dev, img_size, img_sha
+
+
 def verify_slot_state(
     slot: str | None = None,
     boot_dir: str = "/boot",
-    part_dev_resolver=find_part_dev,
-    slot_detector=detect_boot_slot,
+    part_dev_resolver=None,
+    slot_detector=None,
     allow_no_root: bool = False,
 ) -> dict:
     """Verify booted slot, /boot/SHA256SUMS, and raw UFS boot/vendor_boot partition readbacks."""
+    if part_dev_resolver is None:
+        part_dev_resolver = find_part_dev
+    if slot_detector is None:
+        slot_detector = detect_boot_slot
     detected_slot, slot_source = slot_detector()
     if slot is not None and slot != detected_slot:
         raise RuntimeError(
@@ -355,46 +391,13 @@ def verify_slot_state(
     if not os.path.isfile(sums_path):
         raise RuntimeError(f"Missing manifest: {sums_path}")
     sums = parse_sha256sums(sums_path)
-    if "boot.img" not in sums:
-        raise RuntimeError(f"{sums_path} missing boot.img entry")
 
-    boot_file = os.path.join(boot_dir, "boot.img")
-    if not os.path.isfile(boot_file):
-        raise RuntimeError(f"Missing image: {boot_file}")
-    boot_size = os.path.getsize(boot_file)
-    boot_sha = sha256_file(boot_file)
-    if boot_sha != sums["boot.img"]:
-        raise RuntimeError(f"{boot_file} SHA-256 mismatch: {boot_sha} != {sums['boot.img']}")
-
-    boot_dev = part_dev_resolver(f"boot_{target_slot}")
-    boot_part_sha = sha256_file(boot_dev, limit=boot_size)
-    if boot_part_sha != boot_sha:
-        raise RuntimeError(
-            f"{boot_dev} (boot_{target_slot}, {boot_size} B) SHA-256 mismatch vs {boot_file}: "
-            f"{boot_part_sha} != {boot_sha}"
-        )
-
-    vboot_file = os.path.join(boot_dir, "vendor_boot.img")
-    vboot_dev = part_dev_resolver(f"vendor_boot_{target_slot}")
-    vboot_size: int | None = None
-    vboot_sha: str | None = None
-    if "vendor_boot.img" in sums or os.path.isfile(vboot_file):
-        if "vendor_boot.img" not in sums:
-            raise RuntimeError(f"{vboot_file} exists but is missing from {sums_path}")
-        if not os.path.isfile(vboot_file):
-            raise RuntimeError(f"Missing image listed in {sums_path}: {vboot_file}")
-        vboot_size = os.path.getsize(vboot_file)
-        vboot_sha = sha256_file(vboot_file)
-        if vboot_sha != sums["vendor_boot.img"]:
-            raise RuntimeError(
-                f"{vboot_file} SHA-256 mismatch: {vboot_sha} != {sums['vendor_boot.img']}"
-            )
-        vboot_part_sha = sha256_file(vboot_dev, limit=vboot_size)
-        if vboot_part_sha != vboot_sha:
-            raise RuntimeError(
-                f"{vboot_dev} (vendor_boot_{target_slot}, {vboot_size} B) SHA-256 mismatch vs {vboot_file}: "
-                f"{vboot_part_sha} != {vboot_sha}"
-            )
+    boot_dev, boot_size, boot_sha = _verify_partition_image(
+        boot_dir, sums, sums_path, "boot.img", f"boot_{target_slot}", part_dev_resolver
+    )
+    vboot_dev, vboot_size, vboot_sha = _verify_partition_image(
+        boot_dir, sums, sums_path, "vendor_boot.img", f"vendor_boot_{target_slot}", part_dev_resolver
+    )
 
     boot_cmdline = validate_boot_v3(boot_dev, require_panic=True)
     dtb_bootargs = validate_vendor_boot_v3(vboot_dev)
@@ -441,12 +444,8 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print(
             f"VERIFY OK: slot=_{info['slot']} ({info['slot_source']}) "
-            f"{info['boot_dev']} ({info['boot_size']} B) sha256={info['boot_sha']}"
-            + (
-                f"; {info['vboot_dev']} ({info['vboot_size']} B) sha256={info['vboot_sha']}"
-                if info["vboot_sha"]
-                else ""
-            )
+            f"{info['boot_dev']} ({info['boot_size']} B) sha256={info['boot_sha']}; "
+            f"{info['vboot_dev']} ({info['vboot_size']} B) sha256={info['vboot_sha']}"
         )
         return 0
 
