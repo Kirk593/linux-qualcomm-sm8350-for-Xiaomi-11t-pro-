@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: BSD-3-Clause
 """Unit tests for tools/lemonadep_cmdline_gate.py and root= packaging defaults (#103)."""
 
+import hashlib
 import importlib.machinery
 import importlib.util
 import os
@@ -220,6 +221,125 @@ class EffectiveCmdlineImageTest(unittest.TestCase):
                 mod.validate_effective_root(
                     mod.validate_boot_v3(boot_bad, True),
                     mod.validate_vendor_boot_v3(vboot_bad),
+                )
+
+    def test_kernel_updater_slot_detection_and_partition_verify(self) -> None:
+        updater_path = os.path.join(TOOLS_DIR, "lemonadep-kernel-update")
+        doc_updater_path = os.path.join(
+            os.path.dirname(TOOLS_DIR), "Documentation", "oneplus-lemonadep", "lemonadep-kernel-update"
+        )
+        with open(updater_path, "rb") as f1, open(doc_updater_path, "rb") as f2:
+            self.assertEqual(f1.read(), f2.read())
+
+        loader = importlib.machinery.SourceFileLoader("lemonadep_kernel_update_v2", updater_path)
+        spec = importlib.util.spec_from_loader(loader.name, loader)
+        assert spec is not None
+        mod = importlib.util.module_from_spec(spec)
+        loader.exec_module(mod)
+
+        with tempfile.TemporaryDirectory() as td:
+            chosen = os.path.join(td, "chosen_bootargs")
+            cmdline = os.path.join(td, "proc_cmdline")
+            bootcfg = os.path.join(td, "proc_bootconfig")
+            sys_block = os.path.join(td, "sys_block")
+            by_uuid = os.path.join(td, "by_partuuid")
+            os.makedirs(os.path.join(sys_block, "sde19"), exist_ok=True)
+            os.makedirs(os.path.join(sys_block, "sde46"), exist_ok=True)
+            os.makedirs(by_uuid, exist_ok=True)
+
+            uuid_a = "3149ff16-4973-032a-2267-8dbe51ced437"
+            uuid_b = "8e516f49-0505-db7a-128b-e854726f7ffb"
+            with open(os.path.join(sys_block, "sde19", "uevent"), "w", encoding="utf-8") as f:
+                f.write(f"PARTNAME=vbmeta_a\nPARTUUID={uuid_a}\n")
+            with open(os.path.join(sys_block, "sde46", "uevent"), "w", encoding="utf-8") as f:
+                f.write(f"PARTNAME=vbmeta_b\nPARTUUID={uuid_b}\n")
+
+            # 1) Explicit slot_suffix in DT /chosen/bootargs wins over truncated /proc/cmdline.
+            with open(chosen, "wb") as f:
+                f.write(b"console=tty0 androidboot.slot_suffix=_a\x00")
+            with open(cmdline, "w", encoding="utf-8") as f:
+                f.write("console=tty0")
+            slot, src = mod.detect_boot_slot(chosen, cmdline, bootcfg, sys_block, by_uuid)
+            self.assertEqual(slot, "a")
+            self.assertIn("androidboot.slot_suffix", src)
+
+            # 2) Bootconfig BOOT_SLOT_START_REASON fallback when cmdline/DT omit slot_suffix.
+            with open(chosen, "wb") as f:
+                f.write(b"console=tty0\x00")
+            with open(bootcfg, "w", encoding="utf-8") as f:
+                f.write('BOOT_SLOT_START_REASON = "_a"\n')
+            slot, src = mod.detect_boot_slot(chosen, cmdline, bootcfg, sys_block, by_uuid)
+            self.assertEqual(slot, "a")
+            self.assertIn("BOOT_SLOT_START_REASON", src)
+
+            # 3) Missing slot_suffix (lemonadep Oplus ABL): resolve androidboot.vbmeta.device PARTUUID.
+            os.unlink(bootcfg)
+            with open(chosen, "wb") as f:
+                f.write(f"console=tty0 androidboot.vbmeta.device=PARTUUID={uuid_b}\x00".encode("utf-8"))
+            slot, src = mod.detect_boot_slot(chosen, cmdline, bootcfg, sys_block, by_uuid)
+            self.assertEqual(slot, "b")
+            self.assertIn("vbmeta_b", src)
+
+            # 4) No slot indicators anywhere: fail loudly rather than guessing 'b'.
+            with open(chosen, "wb") as f:
+                f.write(b"console=tty0\x00")
+            with self.assertRaises(RuntimeError):
+                mod.detect_boot_slot(chosen, cmdline, bootcfg, sys_block, by_uuid)
+
+            # 5) verify_slot_state & write_boot_manifest: detect partition vs /boot mismatch (#143).
+            boot_dir = os.path.join(td, "boot")
+            os.makedirs(boot_dir, exist_ok=True)
+            dtb_good = _build_minimal_dtb(td, "ver_good", GOOD_CMDLINE)
+            src_boot = os.path.join(td, "src_boot.img")
+            src_vboot = os.path.join(td, "src_vboot.img")
+            alt_boot = os.path.join(td, "alt_boot.img")
+            _write_boot_v3(src_boot, GOOD_CMDLINE)
+            _write_vendor_boot_v3(src_vboot, dtb_good)
+            _write_boot_v3(alt_boot, GOOD_CMDLINE + " rescue=1")
+
+            with open(src_boot, "rb") as f:
+                boot_sha = hashlib.sha256(f.read()).hexdigest()
+            with open(src_vboot, "rb") as f:
+                vboot_sha = hashlib.sha256(f.read()).hexdigest()
+            mod.write_boot_manifest(boot_dir, src_boot, boot_sha, vboot_img=src_vboot, vboot_sha=vboot_sha)
+
+            # Updating boot.img alone preserves vendor_boot.img in SHA256SUMS.
+            mod.write_boot_manifest(boot_dir, src_boot, boot_sha)
+            sums = mod.parse_sha256sums(os.path.join(boot_dir, "SHA256SUMS"))
+            self.assertEqual(sums, {"boot.img": boot_sha, "vendor_boot.img": vboot_sha})
+
+            part_boot_b = os.path.join(td, "part_boot_b")
+            part_vboot_b = os.path.join(td, "part_vboot_b")
+            shutil.copyfile(src_boot, part_boot_b)
+            # Simulate trailing UFS partition bytes beyond image length.
+            with open(part_boot_b, "ab") as f:
+                f.write(b"\xff" * 4096)
+            shutil.copyfile(src_vboot, part_vboot_b)
+
+            parts = {"boot_b": part_boot_b, "vendor_boot_b": part_vboot_b}
+            res = mod.verify_slot_state(
+                boot_dir=boot_dir,
+                part_dev_resolver=parts.__getitem__,
+                slot_detector=lambda: ("b", "test:vbmeta_b"),
+            )
+            self.assertEqual(res["slot"], "b")
+            self.assertEqual(res["boot_sha"], boot_sha)
+
+            with self.assertRaises(RuntimeError):
+                mod.verify_slot_state(
+                    slot="a",
+                    boot_dir=boot_dir,
+                    part_dev_resolver=parts.__getitem__,
+                    slot_detector=lambda: ("b", "test:vbmeta_b"),
+                )
+
+            # Fastboot-style partition replacement without touching /boot must fail verification.
+            shutil.copyfile(alt_boot, part_boot_b)
+            with self.assertRaises(RuntimeError):
+                mod.verify_slot_state(
+                    boot_dir=boot_dir,
+                    part_dev_resolver=parts.__getitem__,
+                    slot_detector=lambda: ("b", "test:vbmeta_b"),
                 )
 
 

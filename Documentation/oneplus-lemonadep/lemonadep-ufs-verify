@@ -20,13 +20,26 @@ else
 	grep ' / ' /proc/mounts || true
 fi
 
-echo "=== /dev/disk/by-partlabel (linux / boot / vendor_boot) ==="
-ls -la /dev/disk/by-partlabel/linux /dev/disk/by-partlabel/boot_b /dev/disk/by-partlabel/vendor_boot_b 2>/dev/null || true
+echo "=== /dev/disk/by-partlabel (linux / boot / vendor_boot / vbmeta) ==="
+ls -la /dev/disk/by-partlabel/linux \
+	/dev/disk/by-partlabel/boot_a /dev/disk/by-partlabel/boot_b \
+	/dev/disk/by-partlabel/vendor_boot_a /dev/disk/by-partlabel/vendor_boot_b \
+	/dev/disk/by-partlabel/vbmeta_a /dev/disk/by-partlabel/vbmeta_b 2>/dev/null || true
 
-echo "=== /boot ==="
+echo "=== UFS boot LUN & slot verification ==="
+if [ -r /sys/devices/platform/soc/1d84000.ufshc-ml/attributes/boot_lun_enabled ]; then
+	echo "boot_lun_enabled: $(cat /sys/devices/platform/soc/1d84000.ufshc-ml/attributes/boot_lun_enabled)"
+fi
+if [ "$(id -u)" -eq 0 ] && command -v qbootctl >/dev/null 2>&1; then
+	qbootctl || true
+fi
+
+echo "=== /boot & partition readback verification ==="
 ls -la /boot 2>/dev/null || true
-if [ -f /boot/SHA256SUMS ]; then
-	(cd /boot && sha256sum -c SHA256SUMS) || true
+if [ -x /usr/local/sbin/lemonadep-kernel-update ]; then
+	/usr/local/sbin/lemonadep-kernel-update --verify
+elif [ -f /boot/SHA256SUMS ]; then
+	(cd /boot && sha256sum -c SHA256SUMS)
 fi
 
 echo "=== journald ==="

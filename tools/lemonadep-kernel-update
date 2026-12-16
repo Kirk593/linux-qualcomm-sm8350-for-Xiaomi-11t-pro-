@@ -33,11 +33,111 @@ REQUIRED_FSTYPE = "rootfstype=ext4"
 REQUIRED_WAIT = "rootwait"
 
 
+def _read_boot_sources(
+    chosen_bootargs_path: str = "/sys/firmware/devicetree/base/chosen/bootargs",
+    proc_cmdline_path: str = "/proc/cmdline",
+    proc_bootconfig_path: str = "/proc/bootconfig",
+) -> list[tuple[str, str]]:
+    """Read bootloader-supplied command-line/bootconfig sources in priority order."""
+    sources: list[tuple[str, str]] = []
+    for name, path in (
+        ("dt:/chosen/bootargs", chosen_bootargs_path),
+        ("/proc/cmdline", proc_cmdline_path),
+        ("/proc/bootconfig", proc_bootconfig_path),
+    ):
+        try:
+            with open(path, "rb") as f:
+                raw = f.read()
+        except OSError:
+            continue
+        text = raw.replace(b"\x00", b" ").decode("utf-8", errors="replace").strip()
+        if text:
+            sources.append((name, text))
+    return sources
+
+
+def _resolve_vbmeta_slot_by_partuuid(
+    partuuid: str,
+    sys_block_dir: str = "/sys/class/block",
+    by_partuuid_dir: str = "/dev/disk/by-partuuid",
+) -> str | None:
+    """Resolve a vbmeta PARTUUID to slot 'a' or 'b' via sysfs uevent or by-partuuid."""
+    target = partuuid.lower()
+    if os.path.isdir(sys_block_dir):
+        for name in sorted(os.listdir(sys_block_dir)):
+            uev = os.path.join(sys_block_dir, name, "uevent")
+            if not os.path.isfile(uev):
+                continue
+            with open(uev, "r", encoding="utf-8", errors="ignore") as f:
+                fields = dict(
+                    line.strip().split("=", 1)
+                    for line in f
+                    if "=" in line
+                )
+            if fields.get("PARTUUID", "").lower() == target:
+                m = re.fullmatch(r"vbmeta_([ab])", fields.get("PARTNAME", ""))
+                if m:
+                    return m.group(1)
+
+    link_path = os.path.join(by_partuuid_dir, partuuid)
+    if not os.path.exists(link_path):
+        link_path = os.path.join(by_partuuid_dir, target)
+    if os.path.exists(link_path):
+        dev_name = os.path.basename(os.path.realpath(link_path))
+        uev = os.path.join(sys_block_dir, dev_name, "uevent")
+        if os.path.isfile(uev):
+            with open(uev, "r", encoding="utf-8", errors="ignore") as f:
+                for line in f:
+                    m = re.fullmatch(r"PARTNAME=vbmeta_([ab])", line.strip())
+                    if m:
+                        return m.group(1)
+    return None
+
+
+def detect_boot_slot(
+    chosen_bootargs_path: str = "/sys/firmware/devicetree/base/chosen/bootargs",
+    proc_cmdline_path: str = "/proc/cmdline",
+    proc_bootconfig_path: str = "/proc/bootconfig",
+    sys_block_dir: str = "/sys/class/block",
+    by_partuuid_dir: str = "/dev/disk/by-partuuid",
+) -> tuple[str, str]:
+    """Determine booted slot ('a' or 'b') and provenance without guessing."""
+    sources = _read_boot_sources(
+        chosen_bootargs_path=chosen_bootargs_path,
+        proc_cmdline_path=proc_cmdline_path,
+        proc_bootconfig_path=proc_bootconfig_path,
+    )
+    for src_name, text in sources:
+        for key, pat in (
+            ("androidboot.slot_suffix", r'(?:^|\s)androidboot\.slot_suffix\s*=\s*"?_?([ab])"?(?:\s|$)'),
+            ("BOOT_SLOT_START_REASON", r'(?:^|\s)BOOT_SLOT_START_REASON\s*=\s*"?_?([ab])"?(?:\s|$)'),
+        ):
+            m = re.search(pat, text)
+            if m:
+                slot = m.group(1)
+                return slot, f"{src_name}:{key}=_{slot}"
+
+    for src_name, text in sources:
+        m = re.search(r'(?:^|\s)androidboot\.vbmeta\.device\s*=\s*"?PARTUUID=([0-9a-fA-F-]+)"?(?:\s|$)', text)
+        if m:
+            partuuid = m.group(1)
+            slot = _resolve_vbmeta_slot_by_partuuid(
+                partuuid,
+                sys_block_dir=sys_block_dir,
+                by_partuuid_dir=by_partuuid_dir,
+            )
+            if slot:
+                return slot, f"{src_name}:androidboot.vbmeta.device=PARTUUID={partuuid}->vbmeta_{slot}"
+
+    raise RuntimeError(
+        "Unable to determine booted slot from DT /chosen/bootargs, /proc/cmdline, "
+        "/proc/bootconfig, or androidboot.vbmeta.device PARTUUID; pass --slot explicitly"
+    )
+
+
 def active_slot() -> str:
-    with open("/proc/cmdline", "r", encoding="utf-8") as f:
-        cmdline = f.read()
-    m = re.search(r"(?:^|\s)androidboot\.slot_suffix=_?([ab])(?:\s|$)", cmdline)
-    return m.group(1) if m else "b"
+    slot, _ = detect_boot_slot()
+    return slot
 
 
 def find_part_dev(partlabel: str) -> str:
@@ -204,33 +304,170 @@ def flash_and_verify(img_path: str, blk_dev: str, expected_sha: str) -> None:
         raise RuntimeError(f"readback SHA-256 mismatch on {blk_dev}: {got} != {expected_sha}")
 
 
-def main() -> int:
+def parse_sha256sums(path: str) -> dict[str, str]:
+    """Parse a SHA256SUMS manifest into {basename: lowercase_hex_digest}."""
+    sums: dict[str, str] = {}
+    with open(path, "r", encoding="utf-8") as sf:
+        for line in sf:
+            parts = line.strip().split()
+            if len(parts) == 2:
+                sums[os.path.basename(parts[1].lstrip("*"))] = parts[0].lower()
+    return sums
+
+
+def write_boot_manifest(
+    boot_dir: str,
+    boot_img: str,
+    boot_sha: str,
+    vboot_img: str | None = None,
+    vboot_sha: str | None = None,
+) -> None:
+    """Update /boot images and SHA256SUMS, preserving existing vendor_boot.img entry if unchanged."""
+    os.makedirs(boot_dir, exist_ok=True)
+    shutil.copyfile(boot_img, os.path.join(boot_dir, "boot.img"))
+    dst_vboot = os.path.join(boot_dir, "vendor_boot.img")
+    if vboot_img:
+        shutil.copyfile(vboot_img, dst_vboot)
+    elif vboot_sha is None and os.path.isfile(dst_vboot):
+        vboot_sha = sha256_file(dst_vboot)
+    with open(os.path.join(boot_dir, "SHA256SUMS"), "w", encoding="utf-8") as sf:
+        sf.write(f"{boot_sha}  boot.img\n")
+        if vboot_sha:
+            sf.write(f"{vboot_sha}  vendor_boot.img\n")
+
+
+def verify_slot_state(
+    slot: str | None = None,
+    boot_dir: str = "/boot",
+    part_dev_resolver=find_part_dev,
+    slot_detector=detect_boot_slot,
+    allow_no_root: bool = False,
+) -> dict:
+    """Verify booted slot, /boot/SHA256SUMS, and raw UFS boot/vendor_boot partition readbacks."""
+    detected_slot, slot_source = slot_detector()
+    if slot is not None and slot != detected_slot:
+        raise RuntimeError(
+            f"Requested slot _{slot} does not match booted slot _{detected_slot} ({slot_source})"
+        )
+    target_slot = detected_slot
+
+    sums_path = os.path.join(boot_dir, "SHA256SUMS")
+    if not os.path.isfile(sums_path):
+        raise RuntimeError(f"Missing manifest: {sums_path}")
+    sums = parse_sha256sums(sums_path)
+    if "boot.img" not in sums:
+        raise RuntimeError(f"{sums_path} missing boot.img entry")
+
+    boot_file = os.path.join(boot_dir, "boot.img")
+    if not os.path.isfile(boot_file):
+        raise RuntimeError(f"Missing image: {boot_file}")
+    boot_size = os.path.getsize(boot_file)
+    boot_sha = sha256_file(boot_file)
+    if boot_sha != sums["boot.img"]:
+        raise RuntimeError(f"{boot_file} SHA-256 mismatch: {boot_sha} != {sums['boot.img']}")
+
+    boot_dev = part_dev_resolver(f"boot_{target_slot}")
+    boot_part_sha = sha256_file(boot_dev, limit=boot_size)
+    if boot_part_sha != boot_sha:
+        raise RuntimeError(
+            f"{boot_dev} (boot_{target_slot}, {boot_size} B) SHA-256 mismatch vs {boot_file}: "
+            f"{boot_part_sha} != {boot_sha}"
+        )
+
+    vboot_file = os.path.join(boot_dir, "vendor_boot.img")
+    vboot_dev = part_dev_resolver(f"vendor_boot_{target_slot}")
+    vboot_size: int | None = None
+    vboot_sha: str | None = None
+    if "vendor_boot.img" in sums or os.path.isfile(vboot_file):
+        if "vendor_boot.img" not in sums:
+            raise RuntimeError(f"{vboot_file} exists but is missing from {sums_path}")
+        if not os.path.isfile(vboot_file):
+            raise RuntimeError(f"Missing image listed in {sums_path}: {vboot_file}")
+        vboot_size = os.path.getsize(vboot_file)
+        vboot_sha = sha256_file(vboot_file)
+        if vboot_sha != sums["vendor_boot.img"]:
+            raise RuntimeError(
+                f"{vboot_file} SHA-256 mismatch: {vboot_sha} != {sums['vendor_boot.img']}"
+            )
+        vboot_part_sha = sha256_file(vboot_dev, limit=vboot_size)
+        if vboot_part_sha != vboot_sha:
+            raise RuntimeError(
+                f"{vboot_dev} (vendor_boot_{target_slot}, {vboot_size} B) SHA-256 mismatch vs {vboot_file}: "
+                f"{vboot_part_sha} != {vboot_sha}"
+            )
+
+    boot_cmdline = validate_boot_v3(boot_dev, require_panic=True)
+    dtb_bootargs = validate_vendor_boot_v3(vboot_dev)
+    if not allow_no_root:
+        validate_effective_root(boot_cmdline, dtb_bootargs)
+
+    return {
+        "slot": target_slot,
+        "slot_source": slot_source,
+        "boot_dev": boot_dev,
+        "boot_size": boot_size,
+        "boot_sha": boot_sha,
+        "vboot_dev": vboot_dev,
+        "vboot_size": vboot_size,
+        "vboot_sha": vboot_sha,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Safe on-device OTA kernel updater for LE2123")
-    ap.add_argument("--boot", required=True, help="Path or HTTP(S) URL to boot.img (v3)")
+    ap.add_argument("--boot", help="Path or HTTP(S) URL to boot.img (v3)")
     ap.add_argument("--vendor-boot", help="Optional path or HTTP(S) URL to vendor_boot.img (v3)")
     ap.add_argument("--modules", help="Optional path or HTTP(S) URL to modules.tar.gz")
     ap.add_argument("--sha256sums", help="Optional path or HTTP(S) URL to SHA256SUMS manifest")
-    ap.add_argument("--slot", choices=["a", "b"], default=active_slot(), help="Target slot (default: active slot)")
+    ap.add_argument("--slot", choices=["a", "b"], default=None, help="Target slot (default: detected booted slot)")
+    ap.add_argument("--boot-dir", default="/boot", help="On-device /boot manifest directory (default: /boot)")
     ap.add_argument("--backup-dir", default="/var/backups/lemonadep-ota", help="Backup directory for prior slot images")
     ap.add_argument("--allow-no-panic", action="store_true", help="Allow boot.img without panic= cmdline")
     ap.add_argument("--allow-no-root", action="store_true", help="Allow effective cmdline without root=PARTLABEL=linux")
+    ap.add_argument("--verify", action="store_true", help="Verify booted slot, /boot/SHA256SUMS, and raw UFS partition readbacks")
     ap.add_argument("--dry-run", action="store_true", help="Validate and stage without writing to UFS")
     ap.add_argument("--reboot", action="store_true", help="Reboot cleanly after verified write")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
 
-    boot_dev = find_part_dev(f"boot_{args.slot}")
-    vboot_dev = find_part_dev(f"vendor_boot_{args.slot}") if args.vendor_boot else None
+    if args.verify:
+        try:
+            info = verify_slot_state(
+                slot=args.slot,
+                boot_dir=args.boot_dir,
+                allow_no_root=args.allow_no_root,
+            )
+        except (OSError, ValueError, RuntimeError) as exc:
+            print(f"VERIFY FAILED: {exc}", file=sys.stderr)
+            return 1
+        print(
+            f"VERIFY OK: slot=_{info['slot']} ({info['slot_source']}) "
+            f"{info['boot_dev']} ({info['boot_size']} B) sha256={info['boot_sha']}"
+            + (
+                f"; {info['vboot_dev']} ({info['vboot_size']} B) sha256={info['vboot_sha']}"
+                if info["vboot_sha"]
+                else ""
+            )
+        )
+        return 0
+
+    if not args.boot:
+        ap.error("--boot is required unless --verify is specified")
+
+    if args.slot is None:
+        target_slot, slot_source = detect_boot_slot()
+    else:
+        target_slot = args.slot
+        slot_source = "explicit --slot"
+
+    boot_dev = find_part_dev(f"boot_{target_slot}")
+    vboot_dev = find_part_dev(f"vendor_boot_{target_slot}") if args.vendor_boot else None
 
     with tempfile.TemporaryDirectory(prefix="lemonadep-ota-") as work:
         sums: dict[str, str] = {}
         if args.sha256sums:
             sfile = os.path.join(work, "SHA256SUMS")
             fetch_to_file(args.sha256sums, sfile)
-            with open(sfile, "r", encoding="utf-8") as sf:
-                for line in sf:
-                    parts = line.strip().split()
-                    if len(parts) == 2:
-                        sums[os.path.basename(parts[1])] = parts[0].lower()
+            sums = parse_sha256sums(sfile)
 
         boot_img = os.path.join(work, "boot.img")
         boot_sha = fetch_to_file(args.boot, boot_img)
@@ -249,19 +486,22 @@ def main() -> int:
             dtb_bootargs = validate_vendor_boot_v3(vboot_img)
             print(f"Verified vendor_boot.img ({os.path.getsize(vboot_img)} B) sha256={vboot_sha}")
         else:
-            dtb_bootargs = validate_vendor_boot_v3(find_part_dev(f"vendor_boot_{args.slot}"))
+            dtb_bootargs = validate_vendor_boot_v3(find_part_dev(f"vendor_boot_{target_slot}"))
 
         if not args.allow_no_root:
             validate_effective_root(boot_cmdline, dtb_bootargs)
 
         if args.dry_run:
-            print(f"DRY-RUN OK: would write {boot_dev}" + (f" and {vboot_dev}" if vboot_dev else ""))
+            print(
+                f"DRY-RUN OK (slot=_{target_slot}, {slot_source}): would write {boot_dev}"
+                + (f" and {vboot_dev}" if vboot_dev else "")
+            )
             return 0
 
         os.makedirs(args.backup_dir, exist_ok=True)
-        shutil.copyfile(boot_dev, os.path.join(args.backup_dir, f"boot_{args.slot}.prev.img"))
+        shutil.copyfile(boot_dev, os.path.join(args.backup_dir, f"boot_{target_slot}.prev.img"))
         if vboot_dev:
-            shutil.copyfile(vboot_dev, os.path.join(args.backup_dir, f"vendor_boot_{args.slot}.prev.img"))
+            shutil.copyfile(vboot_dev, os.path.join(args.backup_dir, f"vendor_boot_{target_slot}.prev.img"))
 
         if args.modules:
             mod_tar = os.path.join(work, "modules.tar.gz")
@@ -296,14 +536,7 @@ def main() -> int:
             flash_and_verify(vboot_img, vboot_dev, vboot_sha)
             print(f"Flashed and verified {vboot_dev} (sha256={vboot_sha})")
 
-        os.makedirs("/boot", exist_ok=True)
-        shutil.copyfile(boot_img, "/boot/boot.img")
-        if vboot_img:
-            shutil.copyfile(vboot_img, "/boot/vendor_boot.img")
-        with open("/boot/SHA256SUMS", "w", encoding="utf-8") as sf:
-            sf.write(f"{boot_sha}  boot.img\n")
-            if vboot_sha:
-                sf.write(f"{vboot_sha}  vendor_boot.img\n")
+        write_boot_manifest(args.boot_dir, boot_img, boot_sha, vboot_img=vboot_img, vboot_sha=vboot_sha)
         os.sync()
 
     if args.reboot:
