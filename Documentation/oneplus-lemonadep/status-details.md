@@ -561,3 +561,9 @@ Measured read-only on `OnePlus 9 Pro 5G` (`LE2123`, `lemonadep`, `mb016`), kerne
 - **Measured on:** `LE2123`, `lemonadep`, `mb016`, kernel `7.3.8-gb226179cb49c` (`b226179cb`), `2026-12-16`.
 - **QSEECOM & Goodix G3S checks:** `/dev/tee0` (`TEE_IOC_VERSION impl_id=5`), `/dev/teepriv0`, `/dev/goodix_fp`, and `/lib/firmware/goodixfp.{mdt,b00..b07}` verified; `tools/qseecom_fs_listener.py` + `tools/goodix_g3s_identify.py --hbm-capture` passed `GF_IOC_INIT` (`NETLINK_RX=01000000`), TA load/open (`goodixfp` `ret=0x0`), `sensor_wakeup`/`pre_detect`/`detect` (`chip_type=0x9` `224x192`), `sensor_init` (`rev=0x1231`), `fpcore_gen_challenge`, `sensor_capture_img` (`errno=0`) under HBM pulse (`rddisbv 160 -> 3839 -> 160`), `sensor_sleep`, and `uinput-goodix` `/dev/input/event4` (`KEY_CAMERA` `212`). `fprintd`/`libfprint` is not installed.
 - **Measurement limit:** No human finger is available on the bench and no userspace biometric enrollment daemon (`fprintd`) is installed, so physical enrollment, match, and rejection remain untested (`#158` stays open).
+
+### Hall Sensors Software-Side Verification (`#159`, `2026-12-16`)
+
+- **Measured on:** `LE2123`, `lemonadep`, `mb016`, kernel `7.3.8-gb226179cb49c` (`b226179cb`), `2026-12-16`.
+- **IIO & IRQ checks:** `iio:device1` (`ist8801`, `hall-up`, `8-0019`, `in_magn_z_raw=170`, `scale=0.001000`) and `iio:device2` (`ist8801`, `hall-down`, `8-0018`, `in_magn_z_raw=442`, `scale=0.001000`) both stream live readings and fire hardware threshold IRQs (`222: msmgpio 50 Edge 8-0019` `0 -> 2`, `226: msmgpio 51 Edge 8-0018` `0 -> 2`) when threshold windows are armed around the live resting value.
+- **Measurement limit:** No person is present to physically move the alert slider through its three positions, so per-position magnetic thresholds remain untested (`#159` stays open).
