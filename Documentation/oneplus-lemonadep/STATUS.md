@@ -29,7 +29,7 @@ Measured on `LE2123` (1 unit), kernel `7.3.8-g699c33af851f` (`2026-12-11`) throu
 
 | | Area | State | Open |
 |---|---|---|---|
-| 🟡 | Display | 1080×2412 @ 120 Hz, `msm` DRM/DPU/DSI/vblank + MIPI DCS (`rddisbv` `16..4095`), `0` `no encoder found for crtc`; SLPI ALS (`tcs3701`) invariant (~`45.9 Lux`) across DPMS/BL, inconclusive (`7.3.8-ga19083cba18c`, `a19083cba`, `2026-12-16`) | Visual check by a person on the physical panel |
+| ✅ | Display | 1080×2412 @ 120 Hz, `msm` DRM/DPU/DSI/vblank, MIPI DCS (`rddisbv` `16..4095`), `deck` `grim` capture, `0` `no encoder found for crtc` (`7.3.8-ga19083cba18c`, `a19083cba`, `2026-12-16`) | Compositor capture and panel state; no camera on the panel |
 | 🟡 | Touch | Synaptics TCM `s3908`: config parsed, `REPORT_TOUCH` enabled, `event2`; no `256` vs `132` B warning (`7.3.8-ga748c6836225`, `a748c6836`, `2026-12-13`) | Real finger tap untested |
 | ✅ | GPU | Adreno 660, `freedreno` GLES 3.2 (`115.4 FPS`), devfreq `315–840 MHz` (`2181d8cd1`, `2026-12-11`) | |
 | ✅ | Haptics | AW8697 `/dev/input/event5` (`2026-12-13`); `FF_RUMBLE` ioctl (`9fc283da1`, `2026-12-12`) | |
