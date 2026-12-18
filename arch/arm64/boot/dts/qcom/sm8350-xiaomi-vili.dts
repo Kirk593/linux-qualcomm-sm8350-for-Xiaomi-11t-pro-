@@ -1,0 +1,464 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/*
+ * Xiaomi 11T Pro (vili / SM8350) - initial board description.
+ *
+ * DEVELOPMENT DRAFT: for DTB build and review only. NOT FOR FLASHING.
+ * Observations are from the supplied running Android DTB and the repository's
+ * shared sm8350.dtsi. This is not a boot-tested hardware port.
+ *
+ * Before trying to boot:
+ * - reconcile /memory with UniLoader's memory fixups and the RAM SKU;
+ * - resolve the remaining firmware-reserved regions against /proc/iomem;
+ * - translate the actual PMIC regulator topology and voltage constraints;
+ * - validate the USB role-switch / ADSP path and display handoff.
+ * - confirm the touchscreen regulator parent topology and reset polarity.
+ * Do not enable charging, storage, display or other peripherals blindly.
+ */
+/dts-v1/;
+
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/interrupt-controller/irq.h>
+#include "sm8350.dtsi"
+
+/ {
+	model = "Xiaomi 11T Pro (vili)";
+	compatible = "xiaomi,vili", "qcom,sm8350";
+	chassis-type = "handset";
+
+	/* IDs from the supplied stock DTB, not from the Venus board. */
+	qcom,msm-id = <0x19f 0x20001>, <0x1c8 0x20001>, <0x1f5 0x20001>;
+	qcom,board-id = <0x10008 0x0>;
+
+	/*
+	 * Stock live physical RAM pointers, end addresses exclusive:
+	 * 0x080000000 - 0x0b7500000 (885 MiB)
+	 * 0x0c0000000 - 0x200000000 (5120 MiB)
+	 * 0x200000000 - 0x380000000 (6144 MiB)
+	 * This is the captured device's map, not a generic RAM-size setting.
+	 * UniLoader must preserve its own reserved allocations and provide
+	 * the correct memory map for the RAM SKU.
+	 */
+	/delete-node/ memory@80000000;
+	memory {
+		device_type = "memory";
+		reg = <0x0 0x80000000 0x0 0x37500000>,
+		      <0x0 0xc0000000 0x1 0x40000000>,
+		      <0x2 0x00000000 0x1 0x80000000>;
+	};
+
+	/*
+	 * Android's UCSI-over-PMIC-GLINK service lives on ADSP.
+	 * Staged until the firmware and role/charging integration are verified.
+	 * No manually forced VBUS supply.
+	 */
+	vili_pmic_glink: pmic-glink {
+		compatible = "qcom,sm8350-pmic-glink", "qcom,pmic-glink";
+		#address-cells = <1>;
+		#size-cells = <0>;
+		status = "disabled";
+
+		connector@0 {
+			compatible = "usb-c-connector";
+			reg = <0>;
+			data-role = "dual";
+			power-role = "dual";
+
+			ports {
+				#address-cells = <1>;
+				#size-cells = <0>;
+
+				port@0 {
+					reg = <0>;
+					vili_usb_hs_in: endpoint {
+						remote-endpoint = <&usb_1_dwc3_hs>;
+					};
+				};
+			};
+		};
+	};
+};
+
+/*
+ * Relocate firmware carveouts where the stock DTB differs from sm8350.dtsi.
+ * Retain conservative inherited reservations for unresolved trusted-VM and
+ * QRTR regions until their active firmware allocation can be confirmed.
+ */
+&reserved_memory {
+	/delete-node/ memory@80700000;
+	/delete-node/ memory@88200000;
+	/delete-node/ memory@89700000;
+	/delete-node/ memory@8b500000;
+	/delete-node/ memory@8b510000;
+	/delete-node/ memory@8b51a000;
+	/delete-node/ memory@8b600000;
+	/delete-node/ memory@8b800000;
+	/* The inherited RMTFS range overlaps the actual modem reservation. */
+	/delete-node/ memory@9b800000;
+
+	xbl_aop_mem: memory@80600000 {
+		reg = <0x0 0x80600000 0x0 0x260000>;
+		no-map;
+	};
+
+	pil_slpi_mem: memory@89a00000 {
+		reg = <0x0 0x89a00000 0x0 0x2f00000>;
+		no-map;
+	};
+
+	pil_cdsp_mem: memory@8c900000 {
+		reg = <0x0 0x8c900000 0x0 0x1e00000>;
+		no-map;
+	};
+
+	pil_ipa_fw_mem: memory@8e700000 {
+		reg = <0x0 0x8e700000 0x0 0x10000>;
+		no-map;
+	};
+
+	pil_ipa_gsi_mem: memory@8e710000 {
+		reg = <0x0 0x8e710000 0x0 0xa000>;
+		no-map;
+	};
+
+	pil_gpu_mem: memory@8e71a000 {
+		reg = <0x0 0x8e71a000 0x0 0x2000>;
+		no-map;
+	};
+
+	pil_spss_mem: memory@8e800000 {
+		reg = <0x0 0x8e800000 0x0 0x100000>;
+		no-map;
+	};
+
+	pil_modem_mem: memory@8f000000 {
+		reg = <0x0 0x8f000000 0x0 0x10000000>;
+		no-map;
+	};
+
+	/* Stock display dump region is contained in removed_mem. */
+	splash_mem: memory@ea600000 {
+		reg = <0x0 0xea600000 0x0 0x2300000>;
+		no-map;
+	};
+
+	dfps_mem: memory@ec900000 {
+		reg = <0x0 0xec900000 0x0 0x100000>;
+		no-map;
+	};
+};
+
+&pil_adsp_mem {
+	reg = <0x0 0x86100000 0x0 0x3900000>;
+};
+
+&removed_mem {
+	reg = <0x0 0xd8800000 0x0 0xa000000>;
+};
+
+/*
+ * UFS wiring verified in the stock DTB:
+ * reset TLMM 203 active-low, VCC PM8350(B) L7, VCCQ PM8350(B) L9,
+ * PHY regulator PM8350(B) L5, PLL regulator PM8350(B) L6.
+ * Supply phandles must be connected to real RPMh rails before enabling.
+ */
+&ufs_mem_hc {
+	reset-gpios = <&tlmm 203 GPIO_ACTIVE_LOW>;
+	vcc-max-microamp = <800000>;
+	vccq-max-microamp = <900000>;
+	status = "disabled";
+};
+
+&ufs_mem_phy {
+	status = "disabled";
+};
+
+/*
+ * RPMh rails recovered from stock. Individual voltage constraints are
+ * verified against the supplied DTB; complete PMIC input supply topology
+ * and boot-time sequencing still need review. The omitted parent supplies
+ * are intentional, and this file must not be flashed yet.
+ */
+&apps_rsc {
+	vili_pmic_b_regulators: regulators-0 {
+		compatible = "qcom,pm8350-rpmh-regulators";
+		qcom,pmic-id = "b";
+
+		vili_ldob2: ldo2 {
+			regulator-name = "vili-ldob2";
+			regulator-min-microvolt = <3072000>;
+			regulator-max-microvolt = <3072000>;
+		};
+
+		vili_ldob5: ldo5 {
+			regulator-name = "vili-ldob5";
+			regulator-min-microvolt = <880000>;
+			regulator-max-microvolt = <888000>;
+		};
+
+		vili_ldob6: ldo6 {
+			regulator-name = "vili-ldob6";
+			regulator-min-microvolt = <1200000>;
+			regulator-max-microvolt = <1208000>;
+		};
+
+		vili_ldob7: ldo7 {
+			regulator-name = "vili-ldob7";
+			regulator-min-microvolt = <2400000>;
+			regulator-max-microvolt = <3008000>;
+		};
+
+		vili_ldob9: ldo9 {
+			regulator-name = "vili-ldob9";
+			regulator-min-microvolt = <1200000>;
+			regulator-max-microvolt = <1200000>;
+		};
+	};
+
+	vili_pmic_c_regulators: regulators-1 {
+		compatible = "qcom,pm8350c-rpmh-regulators";
+		qcom,pmic-id = "c";
+
+		vili_ldoc1: ldo1 {
+			regulator-name = "vili-ldoc1";
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <1800000>;
+		};
+
+		vili_ldoc2: ldo2 {
+			regulator-name = "vili-ldoc2";
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <1800000>;
+		};
+
+		vili_ldoc7: ldo7 {
+			regulator-name = "vili-ldoc7";
+			regulator-min-microvolt = <3300000>;
+			regulator-max-microvolt = <3300000>;
+		};
+
+		vili_ldoc12: ldo12 {
+			regulator-name = "vili-ldoc12";
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <2000000>;
+		};
+
+		vili_ldoc13: ldo13 {
+			regulator-name = "vili-ldoc13";
+			regulator-min-microvolt = <3000000>;
+			regulator-max-microvolt = <3000000>;
+		};
+	};
+
+	/* Stock PM8350B resource ldod1, disabled pending fork driver review. */
+	vili_pmic_d_regulators: regulators-2 {
+		compatible = "qcom,pm8350b-rpmh-regulators";
+		qcom,pmic-id = "d";
+		status = "disabled";
+
+		vili_ldod1: ldo1 {
+			regulator-name = "vili-ldod1";
+			regulator-min-microvolt = <1080000>;
+			regulator-max-microvolt = <1224000>;
+		};
+	};
+};
+
+/* Verified storage rails are now wired, without enabling storage yet. */
+&ufs_mem_hc {
+	vcc-supply = <&vili_ldob7>;
+	vccq-supply = <&vili_ldob9>;
+};
+
+&ufs_mem_phy {
+	vdda-phy-supply = <&vili_ldob5>;
+	vdda-pll-supply = <&vili_ldob6>;
+};
+
+/*
+ * ST FingerTipS SPI touchscreen, stock st,spi node, SPI11 @ 0xa8c000.
+ * The fork's stmfts_spi.c matches st,ftm5-spi and uses vdd / avdd.
+ * Active-low reset is inferred from the existing FTM5 integration and
+ * must be checked against Vili's electrical reset behavior.
+ * Stock advertises 10800 x 24000 super-resolution coordinates. The
+ * existing driver decodes normal 12-bit positions; configure 1080 x 2400
+ * here provisionally, and verify actual event encoding and scaling.
+ * Enabled for a future controlled bring-up; do not flash this draft.
+ */
+&gpi_dma1 {
+	status = "okay";
+};
+
+&qupv3_id_1 {
+	status = "okay";
+};
+
+&tlmm {
+	vili_spi11_pins: vili-spi11-state {
+		pins = "gpio48", "gpio49", "gpio50", "gpio51";
+		function = "qup11";
+		drive-strength = <6>;
+		bias-disable;
+	};
+
+	vili_touch_pins: vili-touch-state {
+		pins = "gpio22", "gpio23";
+		function = "gpio";
+		drive-strength = <8>;
+		bias-disable;
+	};
+
+	vili_panel_pins: vili-panel-state {
+		pins = "gpio24";
+		function = "gpio";
+		drive-strength = <8>;
+		bias-disable;
+	};
+
+	vili_panel_te: vili-panel-te-state {
+		pins = "gpio82";
+		function = "mdp_vsync";
+		drive-strength = <2>;
+		bias-pull-down;
+	};
+};
+
+&spi11 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&vili_spi11_pins>;
+	status = "okay";
+
+	touchscreen@0 {
+		compatible = "st,ftm5-spi";
+		reg = <0>;
+		spi-max-frequency = <7000000>;
+		interrupt-parent = <&tlmm>;
+		interrupts = <23 IRQ_TYPE_LEVEL_LOW>;
+		reset-gpios = <&tlmm 22 GPIO_ACTIVE_LOW>;
+		vdd-supply = <&vili_ldoc2>;
+		avdd-supply = <&vili_ldoc7>;
+		touchscreen-size-x = <1080>;
+		touchscreen-size-y = <2400>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&vili_touch_pins>;
+		status = "okay";
+	};
+};
+
+/*
+ * USB 2.0 high-speed; stock primary DWC3 is dual-role.
+ * Configure only the USB2 PHY, not SuperSpeed / DisplayPort.
+ * USB remains disabled pending ADSP/UCSI/PMIC-GLINK validation.
+ */
+&usb_1 {
+	status = "disabled";
+};
+
+&usb_1_hsphy {
+	vdda-pll-supply = <&vili_ldob5>;
+	vdda18-supply = <&vili_ldoc1>;
+	vdda33-supply = <&vili_ldob2>;
+	status = "disabled";
+};
+
+&usb_1_dwc3 {
+	dr_mode = "otg";
+	usb-role-switch;
+	role-switch-default-mode = "peripheral";
+	maximum-speed = "high-speed";
+	phys = <&usb_1_hsphy>;
+	phy-names = "usb2-phy";
+};
+
+&usb_1_dwc3_hs {
+	remote-endpoint = <&vili_usb_hs_in>;
+};
+
+/*
+ * Native display: k3s_42_02_0b_dsc_cmd, GPIO24 reset, GPIO82 TE.
+ * The repository has a Venus-specific driver, not a matching Vili driver.
+ * The proposed compatible below is NOT an existing driver binding.
+ * Stock panel modes:
+ *   1080x2400 at 60 Hz:  HFP 448 HBP 440 HSYNC 2
+ *   1080x2400 at 120 Hz: HFP 133 HBP 130 HSYNC 2
+ *   Both: VFP 28 VBP 20 VSYNC 4, DSC slice 1080x12.
+ *   120 Hz: 10 bits/component, 8 bits/pixel DSC.
+ * The third panel power rail (dvdd, stock RPMh resource ldod1) is
+ * staged above; the driver must request the stock 1.08 V operating value
+ * and PM8350B regulator support must be checked in this fork.
+ * No unverified simple-framebuffer pitch, format or ramoops allocation.
+ */
+&mdss {
+	status = "disabled";
+};
+
+&mdss_dsi0_phy {
+	vdds-supply = <&vili_ldob5>;
+	status = "disabled";
+};
+
+&mdss_dsi0 {
+	vdda-supply = <&vili_ldob6>;
+	status = "disabled";
+
+	panel@0 {
+		compatible = "xiaomi,vili-42-02-0b";
+		reg = <0>;
+		vddio-supply = <&vili_ldoc12>;
+		vdd-supply = <&vili_ldoc13>;
+		dvdd-supply = <&vili_ldod1>;
+		reset-gpios = <&tlmm 24 GPIO_ACTIVE_LOW>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&vili_panel_pins>, <&vili_panel_te>;
+		status = "disabled";
+
+		port {
+			vili_panel_in: endpoint {
+				remote-endpoint = <&mdss_dsi0_out>;
+			};
+		};
+	};
+};
+
+&mdss_dsi0_out {
+	remote-endpoint = <&vili_panel_in>;
+	data-lanes = <0 1 2 3>;
+};
+
+/*
+ * Adreno 660 (stock KGSL chip ID 0x06060001).
+ * Inherit clocks, GMU, OPPs, power domains, SMMU and GPU memory from
+ * sm8350.dtsi. Request the SM8350 ZAP firmware using the same path as
+ * the existing Venus board. Its presence and compatibility with Vili
+ * must be confirmed before attempting to boot.
+ *
+ * GPU enablement is experimental; the DRM display pipeline remains
+ * disabled until the Vili panel driver and power rails are verified.
+ */
+&gpu {
+	status = "okay";
+};
+
+&gpu_zap_shader {
+	firmware-name = "qcom/sm8350/a660_zap.mbn";
+};
+
+/* Keep remote DSP/modem firmware consumers disabled during carveout review. */
+&adsp {
+	status = "disabled";
+};
+
+&cdsp {
+	status = "disabled";
+};
+
+&slpi {
+	status = "disabled";
+};
+
+&mpss {
+	status = "disabled";
+};
+
+&ipa {
+	status = "disabled";
+};
