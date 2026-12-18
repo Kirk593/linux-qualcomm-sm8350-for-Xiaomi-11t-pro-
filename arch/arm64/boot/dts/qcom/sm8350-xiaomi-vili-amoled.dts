@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/*
+ * Xiaomi 11T Pro (vili). Experimental 0B AMOLED build target.
+ * The K3S 42 02 0A panel requires a different initialization sequence.
+ * For building and review only. No hardware validation yet.
+ */
+#include "sm8350-xiaomi-vili.dts"
+
+&vili_pmic_d_regulators {
+	status = "okay";
+};
+
+&mdss {
+	status = "okay";
+};
+
+&mdss_dsi0_phy {
+	status = "okay";
+};
+
+&mdss_dsi0 {
+	status = "okay";
+};
+
+&vili_panel {
+	status = "okay";
+};

@@ -1881,6 +1881,18 @@ static int dsi_populate_dsc_params(struct msm_dsi_host *msm_host, struct drm_dsc
 {
 	int ret;
 
+	/* Vili 0B supplies a complete DSC configuration. */
+	if (IS_ENABLED(CONFIG_DRM_PANEL_XIAOMI_VILI_42_02_0B) &&
+	    of_machine_is_compatible("xiaomi,vili") &&
+	    dsc->dsc_version_major == 1 && dsc->dsc_version_minor == 2 &&
+	    dsc->pic_width == 1080 && dsc->pic_height == 2400 &&
+	    dsc->slice_width == 1080 && dsc->slice_height == 12 &&
+	    dsc->slice_count == 1 && dsc->slice_chunk_size == 1080 &&
+	    dsc->bits_per_component == 10 && dsc->bits_per_pixel == 128 &&
+	    dsc->first_line_bpg_offset == 13 && dsc->initial_dec_delay == 841 &&
+	    dsc->scale_increment_interval == 361 && dsc->final_offset == 4336)
+		return 0;
+
 	if (dsc->bits_per_pixel & 0xf) {
 		DRM_DEV_ERROR(&msm_host->pdev->dev, "DSI does not support fractional bits_per_pixel\n");
 		return -EINVAL;
