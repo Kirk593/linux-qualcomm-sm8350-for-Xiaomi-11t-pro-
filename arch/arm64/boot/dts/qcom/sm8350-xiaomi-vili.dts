@@ -463,3 +463,21 @@
 &ipa {
 	status = "disabled";
 };
+
+/ {
+    chosen {
+        #address-cells = <2>;
+        #size-cells = <2>;
+        ranges;
+
+        framebuffer@ea600000 {
+            compatible = "simple-framebuffer";
+            reg = <0x0 0xea600000 0x0 0x02300000>;
+            width = <1080>;
+            height = <2400>;
+            stride = <4320>;
+            format = "a8r8g8b8";
+            status = "okay";
+        };
+    };
+};
