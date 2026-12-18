@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/*
+ * Xiaomi 11T Pro (vili) - experimental ADSP target for separate testing.
+ * Preserves the base board's RAM map and display configuration.
+ * The ADSP may start automatically when the PAS driver probes.
+ * Install the matching private ADSP files in the Linux firmware tree.
+ * This target does not configure the speaker amps or sound card.
+ */
+#include "sm8350-xiaomi-vili.dts"
+
+&adsp {
+	firmware-name = "qcom/sm8350/xiaomi/vili/adsp.mdt";
+	status = "okay";
+};
