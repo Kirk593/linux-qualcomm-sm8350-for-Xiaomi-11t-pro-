@@ -1,16 +1,16 @@
 <div align="center">
 
-# 🐧 Linux for Snapdragon 888 (SM8350)
+# 🐧 Linux for Xiaomi 11T Pro (`vili`)
 
-**Mainline Linux on Qualcomm SM8350. Developed on the phone, for the phone.**
+**Mainline Linux 7.3.8 on Qualcomm SM8350 (Snapdragon 888). Forked from [omnipha/linux-qualcomm-sm8350](https://github.com/omnipha/linux-qualcomm-sm8350).**
 
 ![Kernel](https://img.shields.io/badge/Linux-7.3.8-FCC624?logo=linux&logoColor=black)
 ![SoC](https://img.shields.io/badge/SoC-Snapdragon%20888-3253DC?logo=qualcomm&logoColor=white)
+![Device](https://img.shields.io/badge/device-Xiaomi%2011T%20Pro%20(vili)-FF6900?logo=xiaomi&logoColor=white)
 ![Arch](https://img.shields.io/badge/arch-arm64-0091BD?logo=arm&logoColor=white)
-![Status](https://img.shields.io/badge/status-experimental-orange)
-![Dev](https://img.shields.io/badge/developed%20on-the%20phone-brightgreen)
+![Status](https://img.shields.io/badge/status-WIP%20%2F%20experimental-orange)
 
-[📱 Devices](#-devices) · [🧭 What this is](#-what-this-is) · [🤖 On the phone](#-developed-on-the-phone) · [🚀 Try it](#-try-it) · [🤝 Join in](#-join-in)
+[📱 Device](#-device) · [🧭 What this is](#-what-this-is) · [🚀 Build](#-build) · [📚 Docs](#-docs) · [🙏 Credits](#-credits-and-license)
 
 </div>
 
@@ -18,66 +18,46 @@
 
 ## 🧭 What this is
 
-A kernel tree that boots real Linux on Snapdragon 888 phones: **Linux 7.3.8 with SM8350 device support**, one device tree per phone. Upstream Linux already carries the SM8350 platform and a few boards (HDK, MTP, Sony Xperia 1 III and 5 III, Surface Duo 2). The OnePlus 9 Pro is not upstream; this tree adds it and the drivers it needs.
+This is a **fork of [omnipha/linux-qualcomm-sm8350](https://github.com/omnipha/linux-qualcomm-sm8350)** dedicated to porting mainline **Linux 7.3.8** to the **Xiaomi 11T Pro (`vili`)**.
 
-The kernel does not lock you into an operating system. **We run Debian on the phones**, with our own interface: [deck](https://github.com/omnipha/deck) (shell), [keel](https://github.com/omnipha/keel) (Wayland compositor) and [rudder](https://github.com/omnipha/rudder) (on-screen keyboard). That is our choice, not a requirement. Boot whatever you like on top of this kernel.
+It builds on Omnipha's SM8350 kernel tree to add the **`vili` device tree**, panel/input/power wiring, and device-specific drivers.
 
-- 🧬 **One kernel per SoC.** SM8350 code lives once in the shared tree. Each phone adds its own device tree and wiring, so most work carries over.
-- 🔬 **Honest status.** Every result names the phone, the kernel build and the evidence. Nothing is claimed that was not measured.
-- 📦 **Source, not an installer.** You get a buildable kernel and the notes to run it. There is no one-click image yet.
+- 🔬 **Honest status.** Every working or broken feature is documented as it is measured on real hardware.
+- 📦 **Source, not an installer.** You get a buildable kernel and notes to run it—there is no one-click image yet.
 
-The base is vanilla Linux `v7.3.8` from kernel.org, imported without upstream history and developed forward from here.
+The base is vanilla Linux `v7.3.8` from kernel.org via Omnipha's SM8350 tree.
 
-## 📱 Devices
+## 📱 Device
 
 | | Device | Model | SoC | Codename | Status |
 |---|---|---|---|---|---|
-| 🟢 | **OnePlus 9 Pro 5G** | LE2123 | Snapdragon 888 | `lemonadep` | [OnePlus 9 Pro status](Documentation/oneplus-lemonadep/STATUS.md) |
-| 🟡 | Sony Xperia 1 III | XQ-BC52 / XQ-BC62 | Snapdragon 888 | `sagami-pdx214` | Upstream device tree; not measured by Omnipha |
-| 🟡 | Sony Xperia 5 III | XQ-BQ52 / XQ-BQ62 | Snapdragon 888 | `sagami-pdx215` | Upstream device tree; not measured by Omnipha |
-| 🟡 | Xiaomi Mi 11 | M2011K2G | Snapdragon 888 | `venus` | [Mi 11 status](Documentation/xiaomi-venus/STATUS.md) |
-| ⚪ | OnePlus 9 | LE2113 / LE2115 | Snapdragon 888 | `lemonade` | Planned |
+| 🟡 | **Xiaomi 11T Pro** | 2107113SG / 2107113SI / 2107113SR | Snapdragon 888 (SM8350) | `vili` | [Status](Documentation/xiaomi-vili/STATUS.md) |
 
-Another phone on the same SoC mostly needs a device tree, not a new kernel. Own an SM8350 phone? [Open an issue](https://github.com/omnipha/linux-qualcomm-sm8350/issues) and help us test.
-
-## 🤖 Developed on the phone
-
-This tree is **developed directly on the phones**. Coding agents run on the OnePlus 9 Pro with Debian on its UFS, build the kernel there and boot it. The phone is dev machine, test bench and target at once. Humans and agents work on it together.
-
-- 🔁 Edit, build, flash, measure, all against the real device
-- 🛟 A broken boot returns to fastboot on its own: kernel panic, watchdog expiry or a hung init
-- 📝 Findings go into issues and the status page as they happen
-- ♻️ The phone updates its own kernel with an on-device OTA helper
-
-## 🚀 Try it
+## 🚀 Build
 
 ```sh
-git clone https://github.com/omnipha/linux-qualcomm-sm8350.git
-cd linux-qualcomm-sm8350
-./build-lemonadep.sh
+git clone [https://github.com/YOUR_USERNAME/YOUR_REPO.git](https://github.com/YOUR_USERNAME/YOUR_REPO.git)
+cd YOUR_REPO
+./build-vili.sh
 ```
 
-The script builds the kernel, modules and device tree from `omnipha_sm8350_defconfig` and packs Android `boot.img` and `vendor_boot.img` plus checksums. Details and flags: [Build guide](Documentation/oneplus-lemonadep/BUILD.md). Debian root filesystem on UFS and the deck, keel and rudder session: [Rootfs guide](Documentation/oneplus-lemonadep/ROOTFS.md).
+The script builds the kernel, modules, and `vili` device tree and packs Android `boot.img` / `vendor_boot.img` (update the script name/flags to match your setup).
 
-> ⚠️ **Not an installer.** Flashing boot partitions can brick the phone or erase data. Unlock the bootloader only if you accept that, back up calibration and modem partitions first, and keep a way back to fastboot and stock.
-
-## 🤝 Join in
-
-The fastest way to help is to use the thing. Install this kernel on your phone, install a coding agent on the phone and clone this repo onto it. When something is missing, fix it right there on the device and send it back. The next person gets it for free.
-
-- 🐛 [Open issues](https://github.com/omnipha/linux-qualcomm-sm8350/issues)
-- 📋 Report results with exact model, kernel build, config and logs. Strip serials, IMEIs, MACs, IPs and credentials.
-- 🔀 Contributions welcome: [organization contribution guide](https://github.com/omnipha/.github/blob/main/CONTRIBUTING.md).
+> ⚠️ **Not an installer.** Flashing boot partitions can brick the phone or erase data. Unlock the bootloader only if you accept that, back up calibration and modem partitions (`persist`, `modem`, `efs`, etc.) first, and keep a way back to fastboot and stock MIUI/HyperOS.
 
 ## 📚 Docs
 
-- [OnePlus 9 Pro status](Documentation/oneplus-lemonadep/STATUS.md) and [full measurements](Documentation/oneplus-lemonadep/status-details.md)
-- [Build guide](Documentation/oneplus-lemonadep/BUILD.md)
-- [Debian rootfs and OTA updates](Documentation/oneplus-lemonadep/ROOTFS.md)
+- [Xiaomi 11T Pro (`vili`) status](Documentation/xiaomi-vili/STATUS.md)
+- [Build guide (upstream reference)](Documentation/oneplus-lemonadep/BUILD.md)
+- [Rootfs guide (upstream reference)](Documentation/oneplus-lemonadep/ROOTFS.md)
 - [General Linux kernel README](README)
 
 ## 🙏 Credits and license
 
-Built on Linux from [kernel.org](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git) and the SM8350 platform work in upstream Linux. Sister trees: [linux-qualcomm-sm8450](https://github.com/omnipha/linux-qualcomm-sm8450) and [linux-qualcomm-sm8250](https://github.com/omnipha/linux-qualcomm-sm8250). Authorship, SPDX identifiers and license terms are retained.
+- **Upstream fork:** Built on **[omnipha/linux-qualcomm-sm8350](https://github.com/omnipha/linux-qualcomm-sm8350)** by **[Omnipha](https://github.com/omnipha)** and contributors—huge thanks for the Linux 7.3.8 SM8350 kernel base, build scripts, and documentation.
+- **Omnipha ecosystem:** [deck](https://github.com/omnipha/deck) (shell), [keel](https://github.com/omnipha/keel) (Wayland compositor), and [rudder](https://github.com/omnipha/rudder) (on-screen keyboard).
+- **Sister trees:** [linux-qualcomm-sm8450](https://github.com/omnipha/linux-qualcomm-sm8450) and [linux-qualcomm-sm8250](https://github.com/omnipha/linux-qualcomm-sm8250).
+- **Linux kernel:** Built on Linux from [kernel.org](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git) and the SM8350 platform work in upstream Linux.
 
+All original authorship, SPDX identifiers, and license terms are retained.  
 Kernel licensing: [COPYING](COPYING).
