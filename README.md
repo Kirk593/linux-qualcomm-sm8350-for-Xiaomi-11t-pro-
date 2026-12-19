@@ -35,8 +35,8 @@ The base is vanilla Linux `v7.3.8` from kernel.org via Omnipha's SM8350 tree.
 
 > ⚠️ **Not an installer.** Flashing boot partitions can brick the phone or erase data. Unlock the bootloader only if you accept that, back up calibration and modem partitions (`persist`, `modem`, `efs`, etc.) first, and keep a way back to fastboot and stock MIUI/HyperOS.
 
-> 🆕 **My testing schedule. December 24th 2026 first test boot. December 30th 2nd test boot
-3rd test boot January 3rd I will add more**
+> 🆕 **My testing schedule. December 19th 2026 first test boot. December 24th 2nd test boot
+3rd test boot January 30th 4th test boot January 3rd I will add more and update more**
 
 
 ## 📚 Docs
