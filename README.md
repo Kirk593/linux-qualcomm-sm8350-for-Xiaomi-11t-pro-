@@ -33,9 +33,11 @@ The base is vanilla Linux `v7.3.8` from kernel.org via Omnipha's SM8350 tree.
 |---|---|---|---|---|---|
 | 🟡 | **Xiaomi 11T Pro** | 2107113SG / 2107113SI / 2107113SR | Snapdragon 888 (SM8350) | `vili` | [Status](Documentation/xiaomi-vili/STATUS.md) |
 
-> ‼️ **We haven't made scripts for it yet**
-
 > ⚠️ **Not an installer.** Flashing boot partitions can brick the phone or erase data. Unlock the bootloader only if you accept that, back up calibration and modem partitions (`persist`, `modem`, `efs`, etc.) first, and keep a way back to fastboot and stock MIUI/HyperOS.
+
+> 🆕 **My testing schedule. December 24th 2026 first test boot. December 30th 2nd test boot
+3rd test boot January 3rd I will add more**
+
 
 ## 📚 Docs
 
